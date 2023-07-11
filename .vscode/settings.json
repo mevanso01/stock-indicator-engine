@@ -1,0 +1,9 @@
+{
+  "files.exclude": {
+    "**/*.js.map": true,
+    "**/*.js": { "when": "$(basename).ts" },
+    "**/**.js": { "when": "$(basename).tsx" }
+  },
+  "eslint.enable": true,
+  "eslint.format.enable": true
+}

@@ -1,0 +1,16 @@
+commands:
+  create_post_dir:
+    command: "mkdir /opt/elasticbeanstalk/hooks/appdeploy/post"
+    ignoreErrors: true
+files:
+  "/opt/elasticbeanstalk/hooks/appdeploy/post/rebuild-tensorflow.sh":
+    mode: "000755"
+    owner: root
+    group: root
+    content: |
+      #!/usr/bin/env bash
+      cd /var/app/current
+      export PATH=$PATH:$(ls -td /opt/elasticbeanstalk/node-install/node-* | head -1)/bin
+      # sudo chown -R root:$(whoami) node_modules
+      sudo chmod -R 775 node_modules
+      npm rebuild @tensorflow/tfjs-node --build-addon-from-source

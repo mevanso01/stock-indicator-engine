@@ -1,0 +1,976 @@
+﻿import moment = require('moment-timezone');
+import SecurityDatastore = require("../app/SecurityDatastore");
+
+import Trade = require("./Trade");
+import Aggregate = require("./Aggregate");
+import TradePrice = require("./TradePrice");
+import { getSnapshotBars, getStockSplit } from '../app/Api'
+import { TFObject } from "./TFObject";
+import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
+import { SecurityVolAggItem } from "./SecurityVolAggItem";
+
+class Security {
+  symbol: string;
+  name: string;
+  sector: string;
+  sic_code: string;
+  sic_desc: string;
+  industry: string;
+  ipoYear: number;
+  exchange: string;
+  indices: Array<string>;
+  lastTrendingAt: Date;
+  list_date: string;
+  lastNewsAt: string = null;
+
+  priorDayLast: number;
+  lastTradePrice = 0; // Price
+  price_dist = 0;
+  dollar_dist = 0;
+  yearHigh: number = null;
+  yearLow: number = null;
+  dailyHigh: number = null;
+  dailyLow: number = null;
+  latestHigh: Trade = null;
+  latestLow: Trade = null;
+  highCount = 0;
+  lowCount = 0;
+
+  avgVolume = 0;    // Average volume
+  UV = 0;           // Unusual volume: 1 day
+  UV15m = 0;        // Unusual volume: 15 min
+  UV30m = 0;        // Unusual volume: 30 min
+  UV1h = 0;         // Unusual volume: 1 hour
+  UV2h = 0;         // Unusual volume: 2 hour
+  UV4h = 0;         // Unusual volume: 4 hour
+  UV1W = 0;         // Unusual volume: 1 week
+  UV1M = 0;         // Unusual volume: 1 month
+  AV = 0;           // Accumulated Volume
+  VWAP: TFObject<any> = null;    // Volume weighted average price
+  VWAP_DIST: TFObject<any> = null;
+  VWAP1m = 0;       // VWAP value for last 1 minute time window
+  VWAP_DIST1m = 0;  // VWAP Dist for last 1 minute time window
+
+  gapFilled = false;
+  gap = 0;
+
+  squeeze: TFObject<any> = null;
+  trend: TFObject<Array<any>> = null;
+  atr: TFObject<any> = null;
+
+  lastHistory: Array<SecurityPriceHistoryItem>;    // Array of price change history for the last 4 hours today, unique by minute
+  last1MHistory: Array<any> = null;   // daily close price data for last 1 month
+  v6MHistory: Array<any> = null;      // daily volume data for last 6 month
+  vw1MHistory: Array<number> = null;             // last 1 month vw history
+  vw1WHistory: Array<number> = null;             // last 1 week vw history
+
+  moneyFlowHistory: TFObject<Array<SecurityVolAggItem>> = null;       // Last 10 data points(vw, v) for every timeframe, In descending Order
+  volAggHistory: TFObject<Array<SecurityVolAggItem>> = null;          // (vw, v) aggs data for today for every timeframe, In decending Order
+  volAggStatus: TFObject<SecurityVolAggStatus> = null;                // status data for vol agg calculation
+  splitHistory: Array<any> = null;        // Last 30 day stock split history
+
+  constructor(
+    symbol: string,
+    name = "",
+    sector = "",
+    industry = "",
+    ipoYear = -1,
+    exchange = "",
+    indices: string[] = [],
+    lastTrendingAt: Date = null,
+    yearHigh = 0,
+    yearLow = 0,
+    dailyHigh = 0,
+    dailyLow = 0,
+    latestHigh: Trade = null,
+    latestLow: Trade = null,
+    highCount = 0,
+    lowCount = 0,
+    avgVolume = 0,
+    VWAP = 0,
+    UV = 0,
+    AV = 0,
+    lastTradePrice = 0,
+    sic_code = "",
+    sic_desc = "",
+    list_date = ""
+  ) {
+    this.symbol = symbol;
+    this.name = name;
+    this.sector = sector;
+    this.industry = industry;
+    this.ipoYear = ipoYear;
+    this.exchange = exchange;
+    this.indices = indices;
+    this.lastTrendingAt = lastTrendingAt;
+    this.yearHigh = yearHigh;
+    this.yearLow = yearLow;
+    this.dailyHigh = dailyHigh;
+    this.dailyLow = dailyLow;
+    this.latestHigh = latestHigh;
+    this.latestLow = latestLow;
+    this.highCount = highCount;
+    this.lowCount = lowCount;
+    this.avgVolume = avgVolume;
+    this.UV = UV;
+    this.UV15m = 0;
+    this.UV30m = 0;
+    this.UV1h = 0;
+    this.UV2h = 0;
+    this.UV4h = 0;
+    this.UV1W = 0;
+    this.UV1M = 0;
+    this.AV = AV;
+    this.lastTradePrice = lastTradePrice;
+    this.lastHistory = [];
+    this.last1MHistory = null;
+    this.v6MHistory = null;
+    this.vw1MHistory = null;
+    this.vw1WHistory = null;
+    this.lastNewsAt = null;
+    this.sic_code = sic_code;
+    this.sic_desc = sic_desc;
+    this.list_date = list_date;
+    this.VWAP = {
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': VWAP,
+      '1w': 0,
+      '1mo': 0
+    }
+    this.VWAP_DIST = {
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': 0,
+      '1w': 0,
+      '1mo': 0
+    }
+    this.squeeze = {
+      '15m': '-',
+      '30m': '-',
+      '1h': '-',
+      '2h': '-',
+      '4h': '-',
+      '1d': '-',
+      '1w': '-',
+      '1mo': '-'
+    };
+    this.atr = {
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': 0,
+      '1w': 0,
+      '1mo': 0
+    };
+    this.trend = {
+      '15m': [],
+      '30m': [],
+      '1h': [],
+      '2h': [],
+      '4h': [],
+      '1d': [],
+      '1w': [],
+      '1mo': []
+    };
+    this.moneyFlowHistory = {
+      '15m': [],
+      '30m': [],
+      '1h': [],
+      '2h': [],
+      '4h': [],
+      '1d': [],
+      '1w': [],
+      '1mo': []
+    }
+    this.volAggHistory = {
+      '15m': [],
+      '30m': [],
+      '1h': [],
+      '2h': [],
+      '4h': [],
+      '1d': [],
+      '1w': [],     // never used
+      '1mo': []     // never used
+    }
+    this.volAggStatus = {
+      '15m': null,
+      '30m': null,
+      '1h': null,
+      '2h': null,
+      '4h': null,
+      '1d': null,
+      '1w': null,     // never used
+      '1mo': null     // never used
+    }
+    this.splitHistory = [];
+
+    if (this.exchange == "nasdaq") {
+      this.indices.push(this.exchange);
+    }
+  }
+
+  isTrending(config: any) {
+    if (
+      this.lastTrendingAt != null &&
+      Date.now() - this.lastTrendingAt.valueOf() <
+        config.get("trendingStatusCacheTime")
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  async fetchAggHistoryDetails() {
+    try {
+      this.last1MHistory = [];
+      this.v6MHistory = [];
+      this.vw1MHistory = [];
+      this.vw1WHistory = [];
+
+      // Get last 6 months
+      const from_date = moment().tz('America/New_York').subtract(6, 'months').format('YYYY-MM-DD'); // 6 months before
+      const to_date = moment().tz('America/New_York').format('YYYY-MM-DD')                          // current day
+      const tickers = await getSnapshotBars({
+        symbol: this.symbol,
+        from_date,
+        to_date,
+        interval: 'day',
+        multipler: 1,
+        sort: 'desc'
+      })
+      // console.log("Fetched Agg history data:", this.symbol);
+      if (!Array.isArray(tickers)) {
+        return;
+      }
+
+      const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      for (const ticker of tickers) {
+        const t = moment(ticker.t);
+        this.v6MHistory.push({
+          v: ticker.v,
+          t: ticker.t
+        })
+        if (t.isAfter(t1Mago)) {
+          this.last1MHistory.push({
+            c: ticker.c,
+            t: ticker.t
+          });
+        }
+        if (t.isAfter(t1Mago)) {
+          this.vw1MHistory.push(ticker.vw)
+        }
+        if (t.isAfter(t1Wago)) {
+          this.vw1WHistory.push(ticker.vw)
+        }
+      }
+    } catch (e) {
+      console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
+    }
+  }
+
+  async fetchStockSplits() {
+    this.splitHistory = [];
+    
+    try {
+      const data = await getStockSplit({
+        symbol: this.symbol,
+        limit: 31
+      })
+      this.splitHistory = data;
+    } catch (err) {
+      console.log('Error fetching stock splits', this.symbol, err);
+    }
+  }
+
+  onReceiveTrade(trade: TradePrice) {
+    // save price & date
+    let shouldeOverride = false;
+    const now = new Date();
+    if (!Array.isArray(this.lastHistory)) {
+      this.lastHistory = [];
+    }
+    if (this.lastHistory.length) {
+      const lastTimestamp = this.lastHistory[this.lastHistory.length - 1].time;
+      if (now.getMinutes() == lastTimestamp.getMinutes() && now.getTime() - lastTimestamp.getTime() <= 60 * 1000) {
+        shouldeOverride = true;
+      }
+    }
+    if (shouldeOverride) {
+      this.lastHistory.pop();
+    }
+    this.lastHistory.push({
+      price: trade.price,
+      time: now,
+      latestHigh: null,
+      latestLow: null,
+      highCount: 0,
+      lowCount: 0
+    })
+    let spliceIndex = 0;
+    for (let i = 2 ; i < this.lastHistory.length ; i ++) {
+      const item = this.lastHistory[i];
+      if (now.getTime() - item.time.getTime() < 4 * 60 * 60 * 1000) {
+        break;
+      } else {
+        spliceIndex = i;
+      }
+    }
+    this.lastHistory.splice(0, spliceIndex);
+  }
+
+  onReceiveAgg(agg: Aggregate) {
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d'];
+    const tfMinutes = {
+      '15m': 15,
+      '30m': 30,
+      '1h': 60,
+      '2h': 120,
+      '4h': 240,
+      '1d': 960
+    }
+
+    let now = new Date();
+    let mnow = moment(now);
+
+    const marketOpen = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
+    const marketClose = moment(now).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
+
+    if (mnow.isAfter(marketClose)) {
+      mnow = moment(marketClose);
+      now = new Date(mnow.unix() * 1000);
+    }
+
+    for (const tf of timeframes) {
+      if (!this.volAggStatus[tf]) {
+        this.volAggStatus[tf] = {
+          avs: 0,
+          ave: 0,
+          tv: 0,
+          mf: 0,
+          t: marketOpen.unix() * 1000
+        } as SecurityVolAggStatus
+      }
+
+      const statusItem: SecurityVolAggStatus = this.volAggStatus[tf];
+      const volAggHistory: Array<SecurityVolAggItem> = this.volAggHistory[tf];
+
+      const timeWindowStart = moment(new Date(statusItem.t));
+      const timeWindowEnd = moment(timeWindowStart).add(tfMinutes[tf], 'minute');
+
+      while (timeWindowEnd.isBefore(mnow)) {
+        let lastVolAggItem: SecurityVolAggItem;
+        if (volAggHistory.length > 0) {
+          lastVolAggItem = volAggHistory[0];
+        }
+
+        if (!lastVolAggItem || lastVolAggItem.t < timeWindowStart.unix() * 1000) {
+          let vwap = 0;
+          if (statusItem.tv) {
+            vwap = Number((statusItem.mf / statusItem.tv).toFixed(4));
+          }
+          lastVolAggItem = {
+            v: statusItem.ave - statusItem.avs,
+            vw: vwap,
+            t: timeWindowStart.unix() * 1000
+          }
+          volAggHistory.unshift(lastVolAggItem);
+        }
+
+        statusItem.avs = statusItem.ave;
+        statusItem.tv = 0;
+        statusItem.mf = 0;
+        statusItem.t = timeWindowStart.unix() * 1000;
+
+        timeWindowStart.add(tfMinutes[tf], 'minute');
+        timeWindowEnd.add(tfMinutes[tf], 'minute');
+      }
+
+      statusItem.ave = agg.AV;
+      statusItem.tv += agg.tickVolume;
+      statusItem.mf += agg.tickVolume * agg.VWAP;
+      statusItem.t = timeWindowStart.unix() * 1000;
+
+      let vwap = 0;
+      if (statusItem.tv) {
+        vwap = Number((statusItem.mf / statusItem.tv).toFixed(4));
+      }
+      const aggItem: SecurityVolAggItem = {
+        v: statusItem.ave - statusItem.avs,
+        vw: vwap,
+        t: timeWindowStart.unix() * 1000
+      }
+
+      if (volAggHistory.length && volAggHistory[0].t >= aggItem.t) {
+        volAggHistory.shift()
+      }
+      volAggHistory.unshift(aggItem);
+      volAggHistory.splice(10);
+    }
+  }
+
+  async getPriceDistList(timeframe) {
+    if (!this.last1MHistory) {
+      await this.fetchAggHistoryDetails();
+    }
+
+    const res = {
+      p240: 0,
+      p120: 0,
+      p60: 0,
+      p30: 0,
+      p15: 0,
+      p1W: 0,
+      p1M: 0,
+    };
+    const dollarDist = {
+      p240: 0,
+      p120: 0,
+      p60: 0,
+      p30: 0,
+      p15: 0,
+      p1W: 0,
+      p1M: 0,
+    }
+    const now = new Date();
+
+    // For 4h, 2h, 1h, 30m, 15m timeframes
+    if (this.lastHistory.length) {
+      let prior240LastPrice = this.lastHistory[0].price;
+      let prior120LastPrice = this.lastHistory[0].price;
+      let prior60LastPrice = this.lastHistory[0].price;
+      let prior30LastPrice = this.lastHistory[0].price;
+      let prior15LastPrice = this.lastHistory[0].price;
+      for (let i = 1 ; i < this.lastHistory.length ; i ++) {
+        const item = this.lastHistory[i];
+        if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
+          prior240LastPrice = item.price;
+        }
+        if (now.getTime() - item.time.getTime() >= 2 * 60 * 60 * 1000) {
+          prior120LastPrice = item.price;
+        }
+        if (now.getTime() - item.time.getTime() >= 1 * 60 * 60 * 1000) {
+          prior60LastPrice = item.price;
+        }
+        if (now.getTime() - item.time.getTime() >= 30 * 60 * 1000) {
+          prior30LastPrice = item.price;
+        }
+        if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
+          prior15LastPrice = item.price;
+        }
+      }
+      res.p240 = (this.lastTradePrice - prior240LastPrice) / prior240LastPrice * 100;
+      res.p120 = (this.lastTradePrice - prior120LastPrice) / prior120LastPrice * 100;
+      res.p60 = (this.lastTradePrice - prior60LastPrice) / prior60LastPrice * 100;
+      res.p30 = (this.lastTradePrice - prior30LastPrice) / prior30LastPrice * 100;
+      res.p15 = (this.lastTradePrice - prior15LastPrice) / prior15LastPrice * 100;
+      dollarDist.p240 = this.lastTradePrice - prior240LastPrice;
+      dollarDist.p120 = this.lastTradePrice - prior120LastPrice;
+      dollarDist.p60 = this.lastTradePrice - prior60LastPrice;
+      dollarDist.p30 = this.lastTradePrice - prior30LastPrice;
+      dollarDist.p15 = this.lastTradePrice - prior15LastPrice;
+    }
+
+    // For 1w, 1mo timeframes
+    const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
+    let splitRatio1WFrom = todayStr;
+    let splitRatio1WTo = todayStr;
+    let splitRatio1MFrom = todayStr;
+    let splitRatio1MTo = todayStr;
+    if (!this.lastHistory.length) {
+      const priorDayStr = moment(new Date()).subtract(1, 'day').tz('America/New_York').format('YYYY-MM-DD');
+      splitRatio1WTo = priorDayStr;
+      splitRatio1MTo = priorDayStr;
+    }
+
+    let prior1WLastPrice = null;
+    let prior1MLastPrice = null;
+    const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+    for (let i = 0 ; i < this.last1MHistory.length ; i ++) {
+      const item = this.last1MHistory[i];
+      const t = moment(item.t);
+      if (t.isAfter(t1Wago)) {
+        prior1WLastPrice = item.c;
+        splitRatio1WFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
+      } else {
+        break;
+      }
+    }
+    if (prior1WLastPrice === null) {
+      res.p1W = this.price_dist;
+      dollarDist.p1W = this.dollar_dist;
+    } else {
+      const splitRatio = this.getSplitRatioForRange(splitRatio1WFrom, splitRatio1WTo);
+      res.p1W = (this.lastTradePrice / splitRatio - prior1WLastPrice) / prior1WLastPrice * 100;
+      dollarDist.p1W = this.lastTradePrice / splitRatio - prior1WLastPrice;
+    }
+
+    if (this.last1MHistory.length > 0) {
+      const item = this.last1MHistory[this.last1MHistory.length - 1];
+      prior1MLastPrice = item.c;
+      splitRatio1MFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
+    }
+    if (prior1MLastPrice === null) {
+      res.p1M = this.price_dist;
+      dollarDist.p1M = this.dollar_dist;
+    } else {
+      const splitRatio = this.getSplitRatioForRange(splitRatio1MFrom, splitRatio1MTo);
+      res.p1M = (this.lastTradePrice / splitRatio - prior1MLastPrice) / prior1MLastPrice * 100;
+      dollarDist.p1M = this.lastTradePrice / splitRatio - prior1MLastPrice;
+    }
+
+    // Refactor result
+    for (const key in res) {
+      res[key] = isNaN(res[key]) ? 0 : parseFloat(res[key].toFixed(2))
+      dollarDist[key] = isNaN(dollarDist[key]) ? 0 : parseFloat(dollarDist[key].toFixed(2))
+    }
+
+    const totData = [
+      [res.p15, dollarDist.p15],
+      [res.p30, dollarDist.p30],
+      [res.p60, dollarDist.p60],
+      [res.p120, dollarDist.p120],
+      [res.p240, dollarDist.p240],
+      [this.price_dist, this.dollar_dist],
+      [res.p1W, dollarDist.p1W],
+      [res.p1M, dollarDist.p1M],
+    ];
+
+    const tfFieldMap = {
+      '15m': 0,
+      '30m': 1,
+      '1h': 2,
+      '2h': 3,
+      '4h': 4,
+      '1d': 5,
+      '1w': 6,
+      '1mo': 7
+    }
+    if (timeframe) {
+      return totData[tfFieldMap[timeframe]];
+    }
+
+    return totData;
+  }
+
+  getMomentumList(securityDatastore: SecurityDatastore, timeframe = null) {
+    const now = new Date();
+    let prior240Last = null;
+    let prior120Last = null;
+    let prior60Last = null;
+    let prior30Last = null;
+    let prior15Last = null;
+    for (let i = 1 ; i < this.lastHistory.length ; i ++) {
+      const item = this.lastHistory[i];
+      if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
+        prior240Last = item;
+      }
+      if (now.getTime() - item.time.getTime() >= 2 * 60 * 60 * 1000) {
+        prior120Last = item;
+      }
+      if (now.getTime() - item.time.getTime() >= 1 * 60 * 60 * 1000) {
+        prior60Last = item;
+      }
+      if (now.getTime() - item.time.getTime() >= 30 * 60 * 1000) {
+        prior30Last = item;
+      }
+      if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
+        prior15Last = item;
+      }
+    }
+    const momentum = this.highCount - this.lowCount;
+    let m1w = 0;
+    let m1m = 0;
+
+    const monthlyBaseData = securityDatastore.getMonthlyBaseData()
+    const weeklyBaseData = securityDatastore.getWeeklyBaseData()
+
+    if (monthlyBaseData) {
+      const m_security = monthlyBaseData.getSecurity(this.symbol);
+      if (m_security) {
+        m1m = m_security.hc - m_security.lc;
+      }
+    }
+    if (weeklyBaseData) {
+      const w_security = weeklyBaseData.getSecurity(this.symbol);
+      if (w_security) {
+        m1w = w_security.hc - w_security.lc;
+      }
+    }
+
+    const totData = {
+      m240: prior240Last ? prior240Last.highCount - prior240Last.lowCount : momentum,
+      m120: prior120Last ? prior120Last.highCount - prior120Last.lowCount : momentum,
+      m60: prior60Last ? prior60Last.highCount - prior60Last.lowCount : momentum,
+      m30: prior30Last ? prior30Last.highCount - prior30Last.lowCount : momentum,
+      m15: prior15Last ? prior15Last.highCount - prior15Last.lowCount : momentum,
+      m: momentum,
+      m1m,
+      m1w
+    };
+
+    const tfFieldMap = {
+      '15m': 'm15',
+      '30m': 'm30',
+      '1h': 'm60',
+      '2h': 'm120',
+      '4h': 'm240',
+      '1d': 'm',
+      '1w': 'm1w',
+      '1mo': 'm1m'
+    }
+
+    if (timeframe) {
+      return {
+        m: totData[tfFieldMap[timeframe]]
+      }
+    }
+
+    return totData;
+  }
+
+  getUVolList(timeframe = null) {
+    const totData = {
+      u: parseFloat((this.UV || 0).toFixed(2)),
+      u15m: parseFloat((this.UV15m || 0).toFixed(2)),
+      u30m: parseFloat((this.UV30m || 0).toFixed(2)),
+      u1h: parseFloat((this.UV1h || 0).toFixed(2)),
+      u2h: parseFloat((this.UV2h || 0).toFixed(2)),
+      u4h: parseFloat((this.UV4h || 0).toFixed(2)),
+      u1W: parseFloat((this.UV1W || 0).toFixed(2)),
+      u1M: parseFloat((this.UV1M || 0).toFixed(2)),
+    }
+
+    const tfFieldMap = {
+      '15m': 'u15m',
+      '30m': 'u30m',
+      '1h': 'u1h',
+      '2h': 'u2h',
+      '4h': 'u4h',
+      '1d': 'u',
+      '1w': 'u1W',
+      '1mo': 'u1M'
+    }
+
+    if (timeframe) {
+      return {
+        u: totData[tfFieldMap[timeframe]]
+      }
+    }
+
+    return totData;
+  }
+
+  getVWapList(timeframe = null) {
+    const vw1M = [...(this.vw1MHistory || [])]
+    const vw1W = [...(this.vw1WHistory || [])]
+    if (this.VWAP["1d"] > 0) {
+      vw1M.push(this.VWAP["1d"])
+      vw1W.push(this.VWAP["1d"])
+    }
+    const vw1MAvg = vw1M.length > 0 ? vw1M.reduce((total, num) => total + num, 0) / vw1M.length : 0;
+    const vw1WAvg = vw1W.length > 0 ? vw1W.reduce((total, num) => total + num, 0) / vw1W.length : 0;
+
+    const totData = {
+      vw15m: parseFloat((this.VWAP_DIST["15m"] || 0).toFixed(2)),
+      vw30m: parseFloat((this.VWAP_DIST["30m"] || 0).toFixed(2)),
+      vw1h: parseFloat((this.VWAP_DIST["1h"] || 0).toFixed(2)),
+      vw2h: parseFloat((this.VWAP_DIST["2h"] || 0).toFixed(2)),
+      vw4h: parseFloat((this.VWAP_DIST["4h"] || 0).toFixed(2)),
+      vw: parseFloat((this.VWAP_DIST["1d"] || 0).toFixed(2)),
+      vw1W: parseFloat((vw1WAvg ? (this.lastTradePrice - vw1WAvg) / vw1WAvg * 100 : 0).toFixed(2)),
+      vw1M: parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)),
+    }
+
+    const tfFieldMap = {
+      '15m': 'vw15m',
+      '30m': 'vw30m',
+      '1h': 'vw1h',
+      '2h': 'vw2h',
+      '4h': 'vw4h',
+      '1d': 'vw',
+      '1w': 'vw1W',
+      '1mo': 'vw1M'
+    }
+
+    if (timeframe) {
+      return {
+        vw: totData[tfFieldMap[timeframe]]
+      }
+    }
+
+    return totData;
+  }
+
+  getSqueeze(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    for (const tf of timeframes) {
+      res.push(this.squeeze[tf]);
+    }
+    if (timeframe) {
+      return res[0];
+    }
+    return res;
+  }
+
+  getATR(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    for (const tf of timeframes) {
+      res.push(this.getATRForTimeframe(tf))
+    }
+    if (timeframe) {
+      return res[0];
+    }
+    return res;
+  }
+
+  getATRForTimeframe(tf) {
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    if (!timeframes.includes(tf)) {
+      return 0;
+    }
+
+    let res = 0;
+
+    const atr = this.atr[tf];
+    const lastPrice = this.lastTradePrice;
+    if (!isNaN(atr) && lastPrice) {
+      const atrP = atr * 100 / lastPrice;
+      res = Number(atrP.toFixed(2))
+    }
+
+    return res;
+  }
+
+  getTrend(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    for (const tf of timeframes) {
+      res.push(this.trend[tf]);
+    }
+    if (timeframe) {
+      return res[0];
+    }
+    return res;
+  }
+
+  getMoneyFlow(timeframe = null, realVol = false) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    for (const tf of timeframes) {
+      const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
+      let item = [];
+      try {
+        if (data && Array.isArray(data) && data.length > 0) {
+          if (tf === '1d') {
+            const now = moment(new Date());
+            const premarketOpen = moment().tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
+            if (!now.isBefore(premarketOpen)) {
+              const t = moment(new Date()).tz('America/New_York').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0).unix() * 1000;
+              const firstItem = {
+                v: this.AV,
+                vw: this.VWAP["1d"],
+                t
+              }
+              const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
+              const firstItemDateStr = moment(new Date(data[0].t)).tz('America/New_York').format('YYYY-MM-DD');
+              if (todayStr === firstItemDateStr) {
+                data[0] = firstItem;
+              } else {
+                data.unshift(firstItem);
+              }
+            }
+          }
+          let val = data[0].v;
+          if (!realVol) {
+            val *= data[0].vw;
+          }
+          item.push(Number(val.toFixed(0)));
+          if (data.length > 1) {
+            let prev_val = data[1].v;
+            if (!realVol) {
+              prev_val *=  data[1].vw;
+            }
+            let dist: any = '-';
+            dist = Number(((val - prev_val) / prev_val * 100).toFixed(2));
+            item.push(dist);
+          }
+        }
+      } catch (err) {
+        console.log('Security MoneyflowData', err);
+        item = [];
+      }
+      res.push(item);
+    }
+    if (timeframe) {
+      return res[0];
+    }
+    return res;
+  }
+
+  getMoneyFlowExtraData(realVol = false) {
+    const res = {};
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    for (const tf of timeframes) {
+      const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
+      try {
+        res[tf] = data.map(item => {
+          let val = item.v;
+          if (!realVol) {
+            val *= item.vw;
+          }
+          return {
+            val: Number(val.toFixed(0)),
+            t: item.t
+          }
+        })
+        if (tf === '1d') {
+          const now = moment(new Date());
+          const premarketOpen = moment().tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
+          if (!now.isBefore(premarketOpen)) {
+            let val = this.AV;
+            if (!realVol) {
+              val *= this.VWAP["1d"];
+            }
+            const t = moment(new Date()).tz('America/New_York').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0).unix() * 1000;
+            const item = {
+              val, t
+            }
+            const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
+            const firstItemDateStr = moment(new Date(res[tf][0].t)).tz('America/New_York').format('YYYY-MM-DD');
+            if (todayStr === firstItemDateStr) {
+              res[tf][0] = item;
+            } else {
+              res[tf].unshift(item);
+            }
+          }
+        }
+      } catch (err) {
+        console.log('Security MoneyflowExtraData', err);
+        res[tf] = [];
+      }
+    }
+    return res;
+  }
+
+  getMoneyFlowHistoryData(tf): Array<SecurityVolAggItem> {
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const tfMinutes = {
+      '15m': 15,
+      '30m': 30,
+      '1h': 60,
+      '2h': 120,
+      '4h': 240,
+      '1d': 960
+    }
+    if (!timeframes.includes(tf)) {
+      return [];
+    }
+    if (tf === '1d' || tf === '1w' || tf === '1mo') {
+      return this.moneyFlowHistory[tf] || [];
+    }
+
+    const volAggHistory: Array<SecurityVolAggItem> = this.volAggHistory[tf];
+
+    if (!Array.isArray(volAggHistory) || volAggHistory.length === 0) {
+      return this.moneyFlowHistory[tf] || [];
+    }
+
+    const volAggHistoryGap: Array<SecurityVolAggItem> = [];
+
+    let now = new Date();
+    let mnow = moment(now);
+
+    const marketClose = moment(new Date(volAggHistory[0].t)).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
+
+    if (mnow.isAfter(marketClose)) {
+      mnow = moment(marketClose);
+      now = new Date(mnow.unix() * 1000);
+    }
+
+    const timeWindowStart = moment(new Date(volAggHistory[0].t)).add(tfMinutes[tf], 'minute');
+
+    while (timeWindowStart.isBefore(mnow)) {
+      volAggHistoryGap.unshift({
+        v: 0,
+        vw: 0,
+        t: timeWindowStart.unix() * 1000
+      })
+      timeWindowStart.add(tfMinutes[tf], 'minute');
+    }
+
+    const res = [
+      ...volAggHistoryGap,
+      ...volAggHistory
+    ];
+    res.splice(10);
+
+    let pt = 0;
+    while (res.length < 10) {
+      const lastItem = res[res.length - 1]
+      while (pt < this.moneyFlowHistory[tf].length && this.moneyFlowHistory[tf][pt].t >= lastItem.t) {
+        pt ++;
+      }
+      if (!this.moneyFlowHistory[tf][pt]) {
+        break;
+      }
+      res.push(this.moneyFlowHistory[tf][pt])
+      pt ++;
+    }
+
+    return res;
+  }
+
+  // For example: In a 2-for-1 split, split_from would be 1.
+  //              In a 2-for-1 split, split_to would be 2.
+  //              2-for-1 would make price from $100 to $50
+  //              1-for-2 would make price from $100 to 200
+  getSplitRatioToday() {
+    let ratio = 1;
+    const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
+    for (const item of (this.splitHistory || [])) {
+      const { execution_date, split_from, split_to } = item;
+      if (execution_date === todayStr) {
+        ratio = split_from / split_to;
+        break;
+      }
+    }
+    return ratio;
+  }
+
+  getSplitRatioForRange(fromDate, toDate) {
+    let ratio = 1;
+    for (const item of (this.splitHistory || [])) {
+      const { execution_date, split_from, split_to } = item;
+      if (execution_date >= fromDate && execution_date <= toDate) {
+        ratio *= split_from / split_to;
+      }
+    }
+    return ratio;
+  }
+
+  hasTradeToday() {
+    return Array.isArray(this.lastHistory) && this.lastHistory.length > 0;
+  }
+}
+
+type SecurityVolAggStatus = {
+  avs: number,  // latest accumulated volume in the previous timeframe window
+  ave: number,  // latest accumulated volume in the current timeframe window
+  tv: number,   // total sum of volume for a single timeframe window
+  mf: number    // total sum of volume * price for a single timeframe window,
+  t: number     // beginning timestamp of timeframe window
+}
+
+export = Security;

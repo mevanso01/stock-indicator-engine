@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "es5",
+    "module": "commonjs",
+    "lib": ["es2017"],
+    "sourceMap": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true
+  },
+  "include": [
+    "app.ts",
+    "mockApp.ts",
+    "api/**/*.ts",
+    "app/**/*.ts",
+    "config/**/*.ts",
+    "test/**/*.ts",
+    "datastream/**/*.ts",
+    "types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/*.spec.ts",
+    "**/*.test.ts",
+    "**/*Tests.ts",
+    "test/unit/**",
+    "app/mock/**"
+  ]
+}

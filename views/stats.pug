@@ -1,0 +1,72 @@
+html
+  head
+    title= title
+    link(rel="stylesheet", href="//cdn.datatables.net/1.10.19/css/jquery.dataTables.min.css", type="text/css")
+  body
+    table#myTable.dataTable.display
+      thead
+        tr
+          th Symbol
+          th Name
+          th Sector
+          th Year High
+          th Year Low
+          th Last High
+          th Last Low
+          th High count
+          th Low count
+          th Average
+      tbody
+        each s, i in securities
+          - var className = i % 2 ? 'even' : 'odd';
+          tr(class=className)
+            td= s.symbol
+            td= s.name
+            td= s.sector
+            td= s.yearHigh
+            td= s.yearLow
+            td= ((s.latestHigh || {}).price || '')
+            td= ((s.latestLow || {}).price || '')
+            td= s.highCount
+            td= s.lowCount
+            td= s.avgVolume
+      tfoot
+        tr
+          th Symbol
+          th Name
+          th Sector
+          th Year High
+          th Year Low
+          th Last High
+          th Last Low
+          th High count
+          th Low count
+          th Average
+
+    script(src="//ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js")
+    script(src="//cdn.datatables.net/1.10.19/js/jquery.dataTables.min.js")
+    script.
+      $(document).ready( function () {
+          $('#myTable').DataTable({
+            pageLength: 100
+          });
+      } );
+
+
+  //-       symbol: string;
+  //- name: string;
+  //- sector: string;
+  //- industry: string;
+  //- ipoYear: number;
+  //- exchange: string;
+  //- indices: Array<string>;
+  //- lastTrendingAt: Date;
+
+  //- yearHigh: number = null;
+  //- yearLow: number = null;
+  //- latestHigh: Trade = null;
+  //- latestLow: Trade = null;
+
+  //- highCount: number = 0;
+  //- lowCount: number = 0;
+  //- avgVolume: number = 0;

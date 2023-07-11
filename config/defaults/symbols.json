@@ -1,0 +1,31 @@
+{
+	"defaultSymbols": ["VXX"],
+	"defaultSymbolsWithNames": {
+		"DJIA": "Dow Jones Industrial Average",
+		"SDS": "ProShares UltraShort S&P500",
+		"SSO": "ProShares Ultra S&P500",
+		"SPX": "S&P 500 Index",
+		"SPY": "SPDR S&P 500",
+		"IWN": "iShares Russell 2000",
+		"FAS": "Direxion Daily Financial Bull 3X",
+		"FAZ": "Direxion Daily Financial Bear 3X",
+		"UCO": "ProShares Ultra Bloomberg Crude Oil",
+		"NDX": "NASDAQ-100",
+		"IXIC": "NASDAQ Composite",
+		"NYA": "NYSE COMPOSITE (DJ) - NYS",
+		"MID": "S&P MID CAP 400 INDEX",
+		"XAU": "PHLX Gold/Silver Sector",
+		"XOI": "NYSE ARCA OIL & GAS INDEX",
+		"RUT": "Russell 2000",
+		"GLD": "SPDR Gold Trust",
+		"XLF": "Financial Select Sector",
+		"DIA": "Dow Jones Industrial Average",
+		"VIX": "Volatility S&P 500",
+		"TNA": "Direxion Daily Small Cap Bull 3X",
+		"QLD": "ProShares Ultra QQQ",
+		"UPRO": "ProShares UltraPro S&P500",
+		"ERX": "Direxion Daily Energy Bull 3X",
+		"DDM": "ProShares Ultra Dow30",
+		"UST": "ProShares Ultra 7-10 Year Treasury"
+	}
+}

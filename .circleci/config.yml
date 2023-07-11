@@ -1,0 +1,44 @@
+version: 2
+jobs:
+  buildAndDeploy:
+    docker:
+      # specify the version you desire here
+      - image: cimg/node:14.21.3
+      - image: cimg/python:3.7
+
+    working_directory: ~/repo
+
+    steps:
+      - checkout
+
+      - run: sudo apt update
+      - run: sudo apt install -y python3-pip
+      - run:
+          name: Install awscli
+          command: sudo pip install awscli
+
+      # Download and cache dependencies
+      - restore_cache:
+          key: v1-dependencies-{{ checksum "package.json" }}
+
+      - run: npm install
+      - run: ./deploy.sh
+
+      - save_cache:
+          paths:
+            - node_modules
+          key: v1-dependencies-{{ checksum "package.json" }}
+
+workflows:
+  version: 2
+  test_build_and_deploy:
+    jobs:
+      - buildAndDeploy:
+          filters:
+            branches:
+              only:
+                - master
+                - devtest
+                - devenv
+                - /feature\/test_alert/
+

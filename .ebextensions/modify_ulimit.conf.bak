@@ -1,0 +1,17 @@
+files:
+    /etc/security/limits.conf:
+        mode: "000644"
+        owner: root
+        group: root
+        content: |
+            root            soft      nofile         4096
+            root            hard     nofile         4096
+            nginx          soft      nofile         4096
+            nginx          hard     nofile         4096
+commands:
+    01_replaceWCs:
+        command: sed -i 's/worker_connections\ \ 1024/worker_connections\ \ 4096/g' /etc/nginx/nginx.conf
+    02_FileLimit:
+        command: if [ -z "$(cat /etc/nginx/nginx.conf | grep worker_rlimit_nofile\ 8192)" ] ; then echo worker_rlimit_nofile\ 8192\; >> /etc/nginx/nginx.conf ; fi
+    03_nginxRestart:
+        command: "sudo initctl restart nginx" 
