@@ -2,7 +2,6 @@
 import Aggregate = require('./Aggregate');
 import UV = require('./UV');
 import TradePrice = require('./TradePrice');
-import Halt = require('./Halt');
 
 class UpdateBatch {
   highs: Array<Trade>;
@@ -10,7 +9,6 @@ class UpdateBatch {
   aggs: Array<Aggregate>;
   uvs: Array<UV>
   prices: Array<TradePrice>
-  halts: Array<Halt>
 
   meters: any;
 
@@ -20,7 +18,6 @@ class UpdateBatch {
     this.aggs = [];
     this.uvs = [];
     this.prices = [];
-    this.halts = [];
 
     this.meters = {};
   }

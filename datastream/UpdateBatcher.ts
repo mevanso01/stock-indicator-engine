@@ -8,7 +8,6 @@ import UV = require('../types/UV');
 
 import UpdateBatch = require('../types/UpdateBatch');
 import TradePrice = require('../types/TradePrice');
-import Halt = require('../types/Halt');
 
 class UpdateBatcher extends Stream.Transform {
   updateBatch: UpdateBatch;
@@ -71,9 +70,6 @@ class UpdateBatcher extends Stream.Transform {
 
       // const tradePrice: TradePrice = chunk
       // this.updateBatch.prices.push(tradePrice)
-    } else if (chunk instanceof Halt) {
-      const halt: Halt = chunk;
-      this.updateBatch.halts.push(halt);
     } else {
       // this must then be the meter values
       this.updateBatch.meters = chunk;

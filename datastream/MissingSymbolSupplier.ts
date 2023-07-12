@@ -8,7 +8,6 @@ import Security = require("../types/Security");
 import Trade = require("../types/Trade");
 import TradePrice = require("../types/TradePrice");
 import Aggregate = require("../types/Aggregate");
-import Halt = require("../types/Halt");
 
 class MissingSymbolSupplier extends Stream.Transform {
   securityDatastore: SecurityDatastore;
@@ -28,7 +27,7 @@ class MissingSymbolSupplier extends Stream.Transform {
   }
 
   _transform(chunk: any, encoding: BufferEncoding, callback: Stream.TransformCallback): void {
-    if (chunk instanceof Trade || chunk instanceof TradePrice || chunk instanceof Aggregate || chunk instanceof Halt) {
+    if (chunk instanceof Trade || chunk instanceof TradePrice || chunk instanceof Aggregate) {
       if (this.securityDatastore.getSecurity(chunk.symbol)) {
         this.push(chunk);
         callback();

@@ -7,7 +7,6 @@ import UpdateBatch = require("../types/UpdateBatch");
 import UV = require("../types/UV");
 import TradePrice = require("../types/TradePrice");
 import SiccodeMap = require("../app/SiccodeMap");
-import Halt = require("../types/Halt");
 
 // const test_symbols = (process.env.TEST_SYMBOLS || 'TEST').split(',')
 
@@ -47,10 +46,6 @@ class UpdateCompressor extends Stream.Transform {
       return [tp.symbol, tp.price, tp.price_dist]
     }
 
-    const compressHalt = (ht: Halt) => {
-      return [ht.symbol, ht.type, ht.reasonCode];
-    }
-
     // const excludeTestSymbols = (t: Trade) => {
     //   return test_symbols.indexOf(t.symbol) < 0 || t.symbol === 'TEST'
     // }
@@ -66,7 +61,6 @@ class UpdateCompressor extends Stream.Transform {
       [], // originalUpdate.aggs.map(compressAgg),
       [], // originalUpdate.uvs.map(compressUV),
       [], // originalUpdate.prices.map(compressPrice),
-      originalUpdate.halts.map(compressHalt)
     ]
 
     compressedUpdate.push(updateSignal);

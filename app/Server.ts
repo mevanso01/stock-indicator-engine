@@ -59,7 +59,6 @@ import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
 import moment = require('moment-timezone');
 import socketio = require('socket.io');
-import Halt = require('../types/Halt');
 
 const s3          = new S3({ region: 'us-east-1' });
 const cloudfront  = new CloudFront({ region: 'us-east-1' });
@@ -106,7 +105,6 @@ class Server {
   newsFilterClient: NewsFilterClient;
   st: Stream.Transform; // Process T(Trade) event from Polygon
   agStream: Stream.Transform; // Process AM(Aggregate) event 
-  haltStream: Stream.Transform; // Process Halt events
   app: any;
   marketOpen = false;
   indicesFetcher: IndicesFetcher;
@@ -400,15 +398,6 @@ class Server {
       res.send(this.securityDatastore.getSecurity(req.params.symbol))
     })
 
-    this.app.post('/api/halt', async (req, res) => {
-      const { halts } = req.body;
-      for (const item of halts || []) {
-        const { symbol, type, reasonCode } = item;
-        this.receiveHaltMessage(new Halt(symbol, type, reasonCode))
-      }
-      res.send('OK')
-    })
-
     this.app.post('/api/filtered-alert', async (req, res) => {
       const { user_id, symbols } = req.body;
       if (!isNaN(user_id) && Array.isArray(symbols)) {
@@ -477,7 +466,6 @@ class Server {
           // u[0]: momo meters
           // u[1]: highs
           // u[2]: lows
-          // u[6]: halts
           for (let i = 0 ; u[1] && i < u[1].length ; i ++) {
             // add Float & lastNewsAt to the end
             u[1][i].push(this.securityDatastore.getFloat(u[1][i][0]))
@@ -539,12 +527,6 @@ class Server {
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.priceFilter)
       .pipe(this.updateBatcher)
-
-    // Process Halt Events from momo backend
-    this.haltStream = new Stream.Transform({ objectMode: true });
-    this.haltStream
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
-      .pipe(this.updateBatcher);
 
     this.UV.init();
     this.squeezeRecorder.init();
@@ -725,10 +707,6 @@ class Server {
 
   receiveAggregate(agg: Aggregate) {
     this.agStream.push(agg);
-  }
-
-  receiveHaltMessage(halt: Halt) {
-    this.haltStream.push(halt);
   }
 
   async getDiscoveryData(timeframe = null) {
