@@ -35,8 +35,6 @@ import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
 import UV = require('../types/UV');
 
-import UpdateBatcher = require('../datastream/UpdateBatcher');
-import UpdateCompressor = require('../datastream/UpdateCompressor');
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 
@@ -88,8 +86,6 @@ class Server {
   vwapRecorder: VwapRecorder;
   superTrendRecorder: SuperTrendRecorder;
   moneyFlowRecorder: MoneyFlowRecorder;
-  updateBatcher: UpdateBatcher;
-  updateCompressor: UpdateCompressor;
   trendingFetcher: TrendingFetcher;
   chunkSize = 8000;
   symbolSeeder: SymbolSeeder;
@@ -437,59 +433,7 @@ class Server {
     this.yearHighLowFetcher = new YearHighLowFetcher(this.securityDatastore);
     this.closePriceFetcher = new ClosePriceFetcher(this.securityDatastore);
     this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
-
-    this.updateBatcher = new UpdateBatcher(this.securityDatastore);
-
-    this.updateCompressor = new UpdateCompressor(this.siccodeMap);
-    this.updateBatcher.pipe(this.updateCompressor);
-
-    this.updateCompressor.on('readable', () => {
-      let updates;
-
-      const extendedHoursEnd = moment(new Date()).tz('America/New_York').set('h', 18).set('m', 30).set('s', 0);
-      const timeNow = moment(new Date());
-
-      while ((updates = this.updateCompressor.read()) != null) {
-        const compressedUpdate = updates.map((u) => {
-          const item = [u[0], u[1], u[2]];
-          // u[0]: momo meters
-          // u[1]: highs
-          // u[2]: lows
-          for (let i = 0 ; u[1] && i < u[1].length ; i ++) {
-            // add Float & lastNewsAt to the end
-            u[1][i].push(this.securityDatastore.getFloat(u[1][i][0]))
-            u[1][i].push(this.securityDatastore.getLastNewsAt(u[1][i][0]))
-            const security = this.securityDatastore.getSecurity(u[1][i][0])
-            u[1][i].push(security.getATRForTimeframe('1d'))
-            u[1][i].push((security.gapFilled || !security.priorDayLast) ? 0 : (security.gap / security.priorDayLast * 100).toFixed(2))
-          }
-          for (let i = 0 ; u[2] && i < u[2].length ; i ++) {
-            // add Float & lastNewsAt to the end
-            u[2][i].push(this.securityDatastore.getFloat(u[2][i][0]))
-            u[2][i].push(this.securityDatastore.getLastNewsAt(u[2][i][0]))
-            const security = this.securityDatastore.getSecurity(u[2][i][0])
-            u[2][i].push(security.getATRForTimeframe('1d'))
-            u[2][i].push((security.gapFilled || !security.priorDayLast) ? 0 : (security.gap / security.priorDayLast * 100).toFixed(2))
-          }
-          if (this.streamBackup && timeNow.isAfter(extendedHoursEnd)) {
-            this.streamBackup.push(item);
-          }
-
-          return item;
-        })
-
-        io.in('client').emit('compressedUpdate', compressedUpdate);
-        io.in('streamer').emit('compressedUpdate', compressedUpdate);
-        io.in('worker').emit('alert', updates)
-      }
-    });
-
-    this.updateCompressor.on('error', error => {
-      console.log('Server.updateCompressor encountered an error: ', error);
-    });
-
     this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
-    this.UV.pipe(this.updateBatcher)
 
     // Process Trade event from Polygon
     this.st = new Stream.Transform({ objectMode: true });
@@ -500,7 +444,6 @@ class Server {
       // .pipe(new ConsistencyFilter(this.securityDatastore))
       .pipe(new TradeCounter(this.securityDatastore))
       .pipe(new YearHighLowRecorder(this.securityDatastore))
-      .pipe(this.updateBatcher);
 
     // Process Aggregate Event from Polygon
     this.aggFilter = new AggFilter(this.securityDatastore)
@@ -508,14 +451,12 @@ class Server {
     this.agStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.aggFilter)
-      .pipe(this.updateBatcher)
 
     this.priceStream = new Stream.Transform({ objectMode: true });
     this.priceFilter = new TradePriceFilter(this.securityDatastore);
     this.priceStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.priceFilter)
-      .pipe(this.updateBatcher)
 
     this.UV.init();
     this.squeezeRecorder.init();
