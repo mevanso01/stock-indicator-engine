@@ -1,5 +1,3 @@
-import '../mongoose'
-
 import OS = require('os-utils')
 import rp = require('request-promise');
 import {
