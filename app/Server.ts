@@ -16,7 +16,6 @@ import {
 } from '@aws-sdk/client-cloudfront';
 import os = require('os')
 
-import TradeMeterStream = require('../datastream/TradeMeterStream');
 import SecurityDatastore = require('./SecurityDatastore');
 import SiccodeMap = require('./SiccodeMap');
 import SymbolSeeder = require('./SymbolSeeder');
@@ -89,11 +88,9 @@ class Server {
   vwapRecorder: VwapRecorder;
   superTrendRecorder: SuperTrendRecorder;
   moneyFlowRecorder: MoneyFlowRecorder;
-  tradeMeterStream: TradeMeterStream;
   updateBatcher: UpdateBatcher;
   updateCompressor: UpdateCompressor;
   trendingFetcher: TrendingFetcher;
-  mergedStream: Stream.Readable;
   chunkSize = 8000;
   symbolSeeder: SymbolSeeder;
   symbolFetcher: SymbolFetcher;
@@ -441,15 +438,7 @@ class Server {
     this.closePriceFetcher = new ClosePriceFetcher(this.securityDatastore);
     this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
 
-    this.tradeMeterStream = new TradeMeterStream(
-      this.securityDatastore,
-      config
-    );
     this.updateBatcher = new UpdateBatcher(this.securityDatastore);
-    // this.mergedStream = mergeStream(this.tradeMeterStream);
-    // this.mergedStream.pipe(this.updateBatcher);
-
-    this.tradeMeterStream.pipe(this.updateBatcher);
 
     this.updateCompressor = new UpdateCompressor(this.siccodeMap);
     this.updateBatcher.pipe(this.updateCompressor);
@@ -462,7 +451,7 @@ class Server {
 
       while ((updates = this.updateCompressor.read()) != null) {
         const compressedUpdate = updates.map((u) => {
-          const item = [u[0], u[1], u[2], u[6]];
+          const item = [u[0], u[1], u[2]];
           // u[0]: momo meters
           // u[1]: highs
           // u[2]: lows
