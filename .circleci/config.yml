@@ -39,6 +39,4 @@ workflows:
               only:
                 - master
                 - devtest
-                - devenv
-                - /feature\/test_alert/
 

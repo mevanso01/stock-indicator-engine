@@ -10,13 +10,13 @@ DATE=`date +%Y-%m-%d`
 
 HASH=`git rev-parse --short HEAD`
 
-VERSION=momo-datasource-$DATE-$HASH.zip
+VERSION=momo-discovery-$DATE-$HASH.zip
 BRANCH=`git rev-parse --abbrev-ref HEAD`
 
-if [ "$BRANCH" == "devenv" ]; then
-  APPLICATION_ENVIRONMENT="momoDatasource-dev-env"
+if [ "$BRANCH" == "prod" ]; then
+  APPLICATION_ENVIRONMENT="momo-discovery-prod"
 else
-  APPLICATION_ENVIRONMENT="momo-datasource-beta"
+  APPLICATION_ENVIRONMENT="momo-discovery-beta"
 fi
 
 PROFILE="momo"
@@ -63,4 +63,3 @@ aws elasticbeanstalk describe-environments \
   --region ${REGION} | grep '"Status": "Ready"'
 
   echo "Deployed!"
-# Stable Deploy: momo-datasource-2019-09-18-11a93660f49ca0dc.zip

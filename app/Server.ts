@@ -1,5 +1,3 @@
-import '../mongoose'
-
 import OS = require('os-utils')
 import rp = require('request-promise');
 import {
@@ -16,7 +14,6 @@ import {
 } from '@aws-sdk/client-cloudfront';
 import os = require('os')
 
-import TradeMeterStream = require('../datastream/TradeMeterStream');
 import SecurityDatastore = require('./SecurityDatastore');
 import SiccodeMap = require('./SiccodeMap');
 import SymbolSeeder = require('./SymbolSeeder');
@@ -36,8 +33,6 @@ import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
 import UV = require('../types/UV');
 
-import UpdateBatcher = require('../datastream/UpdateBatcher');
-import UpdateCompressor = require('../datastream/UpdateCompressor');
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 
@@ -59,7 +54,6 @@ import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
 import moment = require('moment-timezone');
 import socketio = require('socket.io');
-import Halt = require('../types/Halt');
 
 const s3          = new S3({ region: 'us-east-1' });
 const cloudfront  = new CloudFront({ region: 'us-east-1' });
@@ -90,11 +84,7 @@ class Server {
   vwapRecorder: VwapRecorder;
   superTrendRecorder: SuperTrendRecorder;
   moneyFlowRecorder: MoneyFlowRecorder;
-  tradeMeterStream: TradeMeterStream;
-  updateBatcher: UpdateBatcher;
-  updateCompressor: UpdateCompressor;
   trendingFetcher: TrendingFetcher;
-  mergedStream: Stream.Readable;
   chunkSize = 8000;
   symbolSeeder: SymbolSeeder;
   symbolFetcher: SymbolFetcher;
@@ -106,7 +96,6 @@ class Server {
   newsFilterClient: NewsFilterClient;
   st: Stream.Transform; // Process T(Trade) event from Polygon
   agStream: Stream.Transform; // Process AM(Aggregate) event 
-  haltStream: Stream.Transform; // Process Halt events
   app: any;
   marketOpen = false;
   indicesFetcher: IndicesFetcher;
@@ -400,15 +389,6 @@ class Server {
       res.send(this.securityDatastore.getSecurity(req.params.symbol))
     })
 
-    this.app.post('/api/halt', async (req, res) => {
-      const { halts } = req.body;
-      for (const item of halts || []) {
-        const { symbol, type, reasonCode } = item;
-        this.receiveHaltMessage(new Halt(symbol, type, reasonCode))
-      }
-      res.send('OK')
-    })
-
     this.app.post('/api/filtered-alert', async (req, res) => {
       const { user_id, symbols } = req.body;
       if (!isNaN(user_id) && Array.isArray(symbols)) {
@@ -451,68 +431,7 @@ class Server {
     this.yearHighLowFetcher = new YearHighLowFetcher(this.securityDatastore);
     this.closePriceFetcher = new ClosePriceFetcher(this.securityDatastore);
     this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
-
-    this.tradeMeterStream = new TradeMeterStream(
-      this.securityDatastore,
-      config
-    );
-    this.updateBatcher = new UpdateBatcher(this.securityDatastore);
-    // this.mergedStream = mergeStream(this.tradeMeterStream);
-    // this.mergedStream.pipe(this.updateBatcher);
-
-    this.tradeMeterStream.pipe(this.updateBatcher);
-
-    this.updateCompressor = new UpdateCompressor(this.siccodeMap);
-    this.updateBatcher.pipe(this.updateCompressor);
-
-    this.updateCompressor.on('readable', () => {
-      let updates;
-
-      const extendedHoursEnd = moment(new Date()).tz('America/New_York').set('h', 18).set('m', 30).set('s', 0);
-      const timeNow = moment(new Date());
-
-      while ((updates = this.updateCompressor.read()) != null) {
-        const compressedUpdate = updates.map((u) => {
-          const item = [u[0], u[1], u[2], u[6]];
-          // u[0]: momo meters
-          // u[1]: highs
-          // u[2]: lows
-          // u[6]: halts
-          for (let i = 0 ; u[1] && i < u[1].length ; i ++) {
-            // add Float & lastNewsAt to the end
-            u[1][i].push(this.securityDatastore.getFloat(u[1][i][0]))
-            u[1][i].push(this.securityDatastore.getLastNewsAt(u[1][i][0]))
-            const security = this.securityDatastore.getSecurity(u[1][i][0])
-            u[1][i].push(security.getATRForTimeframe('1d'))
-            u[1][i].push((security.gapFilled || !security.priorDayLast) ? 0 : (security.gap / security.priorDayLast * 100).toFixed(2))
-          }
-          for (let i = 0 ; u[2] && i < u[2].length ; i ++) {
-            // add Float & lastNewsAt to the end
-            u[2][i].push(this.securityDatastore.getFloat(u[2][i][0]))
-            u[2][i].push(this.securityDatastore.getLastNewsAt(u[2][i][0]))
-            const security = this.securityDatastore.getSecurity(u[2][i][0])
-            u[2][i].push(security.getATRForTimeframe('1d'))
-            u[2][i].push((security.gapFilled || !security.priorDayLast) ? 0 : (security.gap / security.priorDayLast * 100).toFixed(2))
-          }
-          if (this.streamBackup && timeNow.isAfter(extendedHoursEnd)) {
-            this.streamBackup.push(item);
-          }
-
-          return item;
-        })
-
-        io.in('client').emit('compressedUpdate', compressedUpdate);
-        io.in('streamer').emit('compressedUpdate', compressedUpdate);
-        io.in('worker').emit('alert', updates)
-      }
-    });
-
-    this.updateCompressor.on('error', error => {
-      console.log('Server.updateCompressor encountered an error: ', error);
-    });
-
     this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
-    this.UV.pipe(this.updateBatcher)
 
     // Process Trade event from Polygon
     this.st = new Stream.Transform({ objectMode: true });
@@ -523,7 +442,6 @@ class Server {
       // .pipe(new ConsistencyFilter(this.securityDatastore))
       .pipe(new TradeCounter(this.securityDatastore))
       .pipe(new YearHighLowRecorder(this.securityDatastore))
-      .pipe(this.updateBatcher);
 
     // Process Aggregate Event from Polygon
     this.aggFilter = new AggFilter(this.securityDatastore)
@@ -531,20 +449,12 @@ class Server {
     this.agStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.aggFilter)
-      .pipe(this.updateBatcher)
 
     this.priceStream = new Stream.Transform({ objectMode: true });
     this.priceFilter = new TradePriceFilter(this.securityDatastore);
     this.priceStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.priceFilter)
-      .pipe(this.updateBatcher)
-
-    // Process Halt Events from momo backend
-    this.haltStream = new Stream.Transform({ objectMode: true });
-    this.haltStream
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
-      .pipe(this.updateBatcher);
 
     this.UV.init();
     this.squeezeRecorder.init();
@@ -725,10 +635,6 @@ class Server {
 
   receiveAggregate(agg: Aggregate) {
     this.agStream.push(agg);
-  }
-
-  receiveHaltMessage(halt: Halt) {
-    this.haltStream.push(halt);
   }
 
   async getDiscoveryData(timeframe = null) {

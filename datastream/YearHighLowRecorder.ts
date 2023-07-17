@@ -42,12 +42,12 @@ class YearHighLowRecorder extends Stream.Transform {
       // );
       this.fetcher.fetchOne(trade.symbol, () => {
         this.record(trade)
-        this.push(trade);
+        // this.push(trade);
         done();
       })
     } else {
       this.record(trade)
-      this.push(trade);
+      // this.push(trade);
       done();
     }
   }
