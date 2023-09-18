@@ -47,7 +47,6 @@ app.use(cors(corsOptions));
 app.use(express.json())
 app.use('/health', expressHealthcheck());
 app.use(compression());
-app.set("view engine", "pug");
 
 app.use(expressJwt({
   secret: process.env.JWT_SECRET,
