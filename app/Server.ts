@@ -13,6 +13,10 @@ import {
   CreateInvalidationCommand
 } from '@aws-sdk/client-cloudfront';
 import os = require('os')
+import moment = require('moment-timezone');
+import socketio = require('socket.io');
+import Stream = require('stream');
+import { uniqBy } from 'lodash';
 
 import SecurityDatastore = require('./SecurityDatastore');
 import SiccodeMap = require('./SiccodeMap');
@@ -28,32 +32,29 @@ import VwapRecorder = require('./VwapRecorder');
 import SnapShotFetcher = require('./SnapShotFetcher');
 
 import config = require('../config/Config');
+import marketWatcher from './MarketWatcher';
 
 import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
 import UV = require('../types/UV');
+import TradePrice = require('../types/TradePrice');
+import Security = require('../types/Security');
 
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
-
+import Polygon from './Polygon';
+import NewsFilterClient from './NewsFilterClient';
 import ActiveTickDoctor = require('./ActiveTickDoctor');
+import ClosePriceFetcher = require('./ClosePriceFetcher');
+
 import SignificanceFilter = require('../datastream/SignificanceFilter');
 import TrendingRecorder = require('../datastream/TrendingRecorder');
 import YearHighLowRecorder = require('../datastream/YearHighLowRecorder');
 import TradeCounter = require('../datastream/TradeCounter');
-import Stream = require('stream');
-import { uniqBy } from 'lodash';
-import Polygon from './Polygon';
-import NewsFilterClient from './NewsFilterClient';
 import AggFilter = require('../datastream/AggFilter');
 import TradePriceFilter = require('../datastream/TradePriceFilter');
 import UVCalculator = require('../datastream/UVCalculator');
 import MissingSymbolSupplier = require('../datastream/MissingSymbolSupplier');
-import ClosePriceFetcher = require('./ClosePriceFetcher');
-import TradePrice = require('../types/TradePrice');
-import Security = require('../types/Security');
-import moment = require('moment-timezone');
-import socketio = require('socket.io');
 
 const s3          = new S3({ region: 'us-east-1' });
 const cloudfront  = new CloudFront({ region: 'us-east-1' });
@@ -127,7 +128,7 @@ class Server {
     this.siccodeMap = new SiccodeMap();
 
     this.app.get('/status', async (req, res) => {
-      const polygon_status = await this.checkMarket()
+      const polygon_status = await marketWatcher.checkMarket()
       OS.cpuUsage((v) => {
         const free_memory = OS.freememPercentage()
         res.send({
@@ -494,28 +495,10 @@ class Server {
     }
   }
 
-  async checkMarket() {
-    const response = await rp(`https://api.polygon.io/v1/marketstatus/now?apiKey=${POLYGON_API_KEY}`)
-    const data = JSON.parse(response)
-    // console.info('Makret Status:', data)
-    if (data && (data.market === 'open' || data.market === 'extended-hours')) {
-      this.marketOpen = true
-    } else {
-      this.marketOpen = false
-    }
-    return data
-  }
-
   watchMarketStatus() {
-
-    // Make Request every 5 mins to see if market is open
-    setInterval(async () => {
-      try {
-        this.checkMarket()
-      } catch (e) {
-        console.error('Failed to watch market status:', e)
-      }
-    }, 1000 * 60 * 1)
+    marketWatcher.on('market-status', status => {
+      this.marketOpen = status;
+    })
   }
 
   async init() {

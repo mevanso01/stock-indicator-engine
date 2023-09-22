@@ -5,6 +5,7 @@ import moment = require("moment-timezone");
 
 import SecurityDatastore = require("./SecurityDatastore");
 import { getSnapshotBars, getSnapshotTickers } from './Api';
+import marketWatcher from './MarketWatcher';
 import { SFCommand, SFResult } from '../types/SnapshotFetcherMsg';
 
 class SnapShotFetcher {
@@ -184,7 +185,16 @@ class SnapShotFetcher {
   schedule() {
     let invokeCnt = 0;
 
+    // Are there data changes after last save?
+    let hasChanges = false;
+
     setInterval(() => {
+      if (!marketWatcher.marketOpen && !hasChanges) {
+        return;
+      }
+
+      hasChanges = marketWatcher.marketOpen;
+
       invokeCnt ++;
 
       console.log('SnapshotFetcher cron invoked', invokeCnt);
