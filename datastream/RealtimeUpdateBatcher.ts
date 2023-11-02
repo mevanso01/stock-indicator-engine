@@ -1,0 +1,88 @@
+import * as Stream from 'stream';
+import SecurityDatastore = require('../app/SecurityDatastore');
+import TradePrice = require('../types/TradePrice');
+import RealtimeUpdateItem = require('../types/RealtimeUpdateItem');
+import Trade = require('../types/Trade');
+
+class RealtimeUpdateBatcher extends Stream.Transform {
+  _config;
+  securityDatastore: SecurityDatastore;
+  buffer: Map<string, RealtimeUpdateItem>;
+
+  constructor(securityDatastore: SecurityDatastore, config: any) {
+    super({ objectMode: true });
+
+    this._config = config;
+    this.securityDatastore = securityDatastore;
+    this.buffer = new Map();
+
+    setInterval(() => this.flushBuffer(), this._config.get('realtimeEmitFrequency'));
+  }
+
+  getUpdateItem(symbol: string): RealtimeUpdateItem {
+    if (!this.buffer.has(symbol)) {
+      this.buffer.set(symbol, {
+        symbol
+      });
+    }
+    return this.buffer.get(symbol);
+  }
+
+  _transform(chunk: any, encoding: BufferEncoding, callback: Stream.TransformCallback): void {
+    /** not empty */
+    if (chunk instanceof TradePrice) {
+      const updateItem = this.getUpdateItem(chunk.symbol);
+      updateItem.price = chunk.price;
+    } else if (chunk instanceof Trade) {
+      const updateItem = this.getUpdateItem(chunk.symbol);
+      updateItem.momentum = []         // This means to populate momentum for this symbol in the buffer
+    }
+
+    callback();
+  }
+
+  _flush(callback: Stream.TransformCallback): void {
+    callback();
+  }
+
+  async flushBuffer() {
+    // TODO: populate price_dist & momentum
+    const batch: Array<RealtimeUpdateItem> = [];
+    const iterator = this.buffer.values().next();
+    while (!iterator.done) {
+      const updateItem: RealtimeUpdateItem = iterator.value;
+      const security = this.securityDatastore.getSecurity(updateItem.symbol);
+      if (security) {
+        if (updateItem.price) {
+          if (security) {
+            const priceDist = await security.getPriceDistList();
+            updateItem.price_dist = priceDist as Array<Array<number>>;
+          }
+        }
+        if (updateItem.momentum) {
+          const momentum = security.getMomentumList(this.securityDatastore);
+          updateItem.momentum = [
+            momentum['m15'],
+            momentum['m30'],
+            momentum['m60'],
+            momentum['m120'],
+            momentum['m240'],
+            momentum['m'],
+            momentum['m1w'],
+            momentum['m1m']
+          ]
+        }
+      } else {
+        updateItem.momentum = null;
+      }
+
+      batch.push(updateItem);
+    }
+
+    this.push(batch);
+
+    this.buffer.clear();
+  }
+}
+
+export default RealtimeUpdateBatcher;

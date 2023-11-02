@@ -418,7 +418,7 @@ class Security {
     }
   }
 
-  async getPriceDistList(timeframe) {
+  async getPriceDistList(timeframe = null) {
     if (!this.last1MHistory) {
       await this.fetchAggHistoryDetails();
     }

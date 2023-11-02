@@ -1,5 +1,4 @@
 import OS = require('os-utils')
-import rp = require('request-promise');
 import {
   S3,
   CopyObjectCommand,
@@ -55,11 +54,12 @@ import AggFilter = require('../datastream/AggFilter');
 import TradePriceFilter = require('../datastream/TradePriceFilter');
 import UVCalculator = require('../datastream/UVCalculator');
 import MissingSymbolSupplier = require('../datastream/MissingSymbolSupplier');
+import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
+import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
 
 const s3          = new S3({ region: 'us-east-1' });
 const cloudfront  = new CloudFront({ region: 'us-east-1' });
 
-const POLYGON_API_KEY     = process.env.POLYGON_API_KEY;
 const TEST_SYMBOLS        = process.env.TEST_SYMBOLS;
 const DISCOVERY_FOLDER    = process.env.DISCOVERY_FOLDER;
 const DISCOVERY_CDN_PATH  = process.env.DISCOVERY_CDN_PATH;
@@ -97,12 +97,13 @@ class Server {
   newsFilterClient: NewsFilterClient;
   st: Stream.Transform; // Process T(Trade) event from Polygon
   agStream: Stream.Transform; // Process AM(Aggregate) event 
+  priceStream: Stream.Transform;
+  rtStream: Stream.Transform;
   app: any;
   marketOpen = false;
   indicesFetcher: IndicesFetcher;
   yearHighLowFetcher: YearHighLowFetcher;
   aggFilter: AggFilter;
-  priceStream: Stream.Transform;
   priceFilter: TradePriceFilter;
   UV: UVCalculator;
   closePriceFetcher: ClosePriceFetcher;
@@ -441,7 +442,7 @@ class Server {
       .pipe(new SignificanceFilter(this.securityDatastore))
       .pipe(new TrendingRecorder(this.securityDatastore, config))
       // .pipe(new ConsistencyFilter(this.securityDatastore))
-      .pipe(new TradeCounter(this.securityDatastore))
+      .pipe(new TradeCounter(this.securityDatastore, this.rtStream))
       .pipe(new YearHighLowRecorder(this.securityDatastore))
 
     // Process Aggregate Event from Polygon
@@ -456,6 +457,22 @@ class Server {
     this.priceStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.priceFilter)
+
+    // Discovery Realtime update handling
+    const rtUpdateBatcher = new RealtimeUpdateBatcher(this.securityDatastore, config);
+    const rtUpdateCompressor = new RealtimeUpdateCompressor();
+    this.rtStream = new Stream.Transform({ objectMode: true });
+    this.rtStream
+      .pipe(rtUpdateBatcher)
+      .pipe(rtUpdateCompressor);
+
+    rtUpdateCompressor.on('readable', () => {
+      let updates;
+      while ((updates = rtUpdateCompressor.read()) != null) {
+        io.in('streamer').emit('discovery', updates);
+      }
+    })
+
 
     this.UV.init();
     this.squeezeRecorder.init();
@@ -611,6 +628,7 @@ class Server {
     if (security) {
       const tradePrice = new TradePrice(trade.symbol, trade.price, null)
       this.priceStream.push(tradePrice)
+      this.rtStream.push(tradePrice)
     }
     this.st.push(trade);
     // this.priceStream.push(trade);

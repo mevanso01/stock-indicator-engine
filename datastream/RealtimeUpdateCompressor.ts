@@ -1,0 +1,35 @@
+import * as Stream from 'stream';
+import RealtimeUpdateItem = require('../types/RealtimeUpdateItem');
+
+class RealtimeUpdateCompressor extends Stream.Transform {
+  constructor() {
+    super({ objectMode: true });
+  }
+
+  compressItem(item: RealtimeUpdateItem) {
+    return [
+      item.symbol,
+      item.price,
+      item.price_dist || null,
+      item.momentum || null
+    ]
+  }
+
+  // eslint-disable-next-line @typescript-eslint/ban-types
+  _transform(chunk, encoding, done: Function) {
+    const batch: Array<RealtimeUpdateItem> = chunk;
+
+    const compressed = batch.map(item => this.compressItem(item));
+
+    this.push(compressed);
+
+    done();
+  }
+
+  // eslint-disable-next-line @typescript-eslint/ban-types
+  _flush(done: Function) {
+    done();
+  }
+}
+
+export default RealtimeUpdateCompressor;
