@@ -1,8 +1,8 @@
 import * as Stream from 'stream';
 import SecurityDatastore = require('../app/SecurityDatastore');
 import TradePrice = require('../types/TradePrice');
-import RealtimeUpdateItem = require('../types/RealtimeUpdateItem');
 import Trade = require('../types/Trade');
+import { RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
 
 class RealtimeUpdateBatcher extends Stream.Transform {
   _config;

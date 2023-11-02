@@ -1,10 +1,6 @@
-import { TFObject } from "./TFObject";
-
-type RealtimeUpdateItem = {
+export type RealtimeUpdateItem = {
   symbol: string;
   price?: number;
   price_dist?: Array<Array<number>>;
   momentum?: Array<number>;
 }
-
-export = RealtimeUpdateItem;

@@ -1,5 +1,5 @@
 import * as Stream from 'stream';
-import RealtimeUpdateItem = require('../types/RealtimeUpdateItem');
+import { RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
 
 class RealtimeUpdateCompressor extends Stream.Transform {
   constructor() {
