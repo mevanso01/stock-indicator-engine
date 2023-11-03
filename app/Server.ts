@@ -435,6 +435,22 @@ class Server {
     this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
     this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
 
+
+    // Discovery Realtime update handling
+    const rtUpdateBatcher = new RealtimeUpdateBatcher(this.securityDatastore, config);
+    const rtUpdateCompressor = new RealtimeUpdateCompressor();
+    this.rtStream = new Stream.Transform({ objectMode: true });
+    this.rtStream
+      .pipe(rtUpdateBatcher)
+      .pipe(rtUpdateCompressor);
+
+    rtUpdateCompressor.on('readable', () => {
+      let updates;
+      while ((updates = rtUpdateCompressor.read()) != null) {
+        io.in('streamer').emit('discovery', updates);
+      }
+    })
+
     // Process Trade event from Polygon
     this.st = new Stream.Transform({ objectMode: true });
     this.st
@@ -457,21 +473,6 @@ class Server {
     this.priceStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.priceFilter)
-
-    // Discovery Realtime update handling
-    const rtUpdateBatcher = new RealtimeUpdateBatcher(this.securityDatastore, config);
-    const rtUpdateCompressor = new RealtimeUpdateCompressor();
-    this.rtStream = new Stream.Transform({ objectMode: true });
-    this.rtStream
-      .pipe(rtUpdateBatcher)
-      .pipe(rtUpdateCompressor);
-
-    rtUpdateCompressor.on('readable', () => {
-      let updates;
-      while ((updates = rtUpdateCompressor.read()) != null) {
-        io.in('streamer').emit('discovery', updates);
-      }
-    })
 
 
     this.UV.init();
