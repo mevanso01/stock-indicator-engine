@@ -46,11 +46,11 @@ class RealtimeUpdateBatcher extends Stream.Transform {
   }
 
   async flushBuffer() {
-    // TODO: populate price_dist & momentum
     const batch: Array<RealtimeUpdateItem> = [];
-    const iterator = this.buffer.values().next();
-    while (!iterator.done) {
-      const updateItem: RealtimeUpdateItem = iterator.value;
+    const iterator = this.buffer.values();
+    let record = iterator.next();
+    while (!record.done) {
+      const updateItem: RealtimeUpdateItem = record.value;
       const security = this.securityDatastore.getSecurity(updateItem.symbol);
       if (security) {
         if (updateItem.price) {
@@ -77,6 +77,8 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       }
 
       batch.push(updateItem);
+
+      record = iterator.next();
     }
 
     this.push(batch);
