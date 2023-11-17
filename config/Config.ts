@@ -137,6 +137,12 @@ const config = convict({
     format: "nat",
     default: 60 * 60 * 1000,
     env: "SPLIT_FETCH_FREQUENCY"
+  },
+  realtimeEmitFrequency: {
+    doc: "Discovery data realtime update emit frequency",
+    format: Number,
+    default: 1 * 1000,
+    env: "REALTIME_EMIT_FREQUENCY"
   }
 });
 
