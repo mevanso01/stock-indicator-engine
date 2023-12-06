@@ -69,7 +69,9 @@ class RealtimeUpdateBatcher extends Stream.Transform {
             momentum['m240'],
             momentum['m'],
             momentum['m1w'],
-            momentum['m1m']
+            momentum['m1m'],
+            momentum['m1'],
+            momentum['m5']
           ]
         }
       } else {

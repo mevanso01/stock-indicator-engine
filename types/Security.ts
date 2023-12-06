@@ -429,6 +429,8 @@ class Security {
       p60: 0,
       p30: 0,
       p15: 0,
+      p5: 0,
+      p1: 0,
       p1W: 0,
       p1M: 0,
     };
@@ -438,18 +440,23 @@ class Security {
       p60: 0,
       p30: 0,
       p15: 0,
+      p5: 0,
+      p1: 0,
       p1W: 0,
       p1M: 0,
     }
     const now = new Date();
 
-    // For 4h, 2h, 1h, 30m, 15m timeframes
+    // For 4h, 2h, 1h, 30m, 15m, 5m, 1m timeframes
     if (this.lastHistory.length) {
       let prior240LastPrice = this.lastHistory[0].price;
       let prior120LastPrice = this.lastHistory[0].price;
       let prior60LastPrice = this.lastHistory[0].price;
       let prior30LastPrice = this.lastHistory[0].price;
       let prior15LastPrice = this.lastHistory[0].price;
+      let prior5LastPrice = this.lastHistory[0].price;
+      let prior1LastPrice = this.lastHistory[0].price;
+
       for (let i = 1 ; i < this.lastHistory.length ; i ++) {
         const item = this.lastHistory[i];
         if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
@@ -467,17 +474,27 @@ class Security {
         if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
           prior15LastPrice = item.price;
         }
+        if (now.getTime() - item.time.getTime() >= 5 * 60 * 1000) {
+          prior5LastPrice = item.price;
+        }
+        if (now.getTime() - item.time.getTime() >= 1 * 60 * 1000) {
+          prior1LastPrice = item.price;
+        }
       }
       res.p240 = (this.lastTradePrice - prior240LastPrice) / prior240LastPrice * 100;
       res.p120 = (this.lastTradePrice - prior120LastPrice) / prior120LastPrice * 100;
       res.p60 = (this.lastTradePrice - prior60LastPrice) / prior60LastPrice * 100;
       res.p30 = (this.lastTradePrice - prior30LastPrice) / prior30LastPrice * 100;
       res.p15 = (this.lastTradePrice - prior15LastPrice) / prior15LastPrice * 100;
+      res.p5 = (this.lastTradePrice - prior5LastPrice) / prior5LastPrice * 100;
+      res.p1 = (this.lastTradePrice - prior1LastPrice) / prior1LastPrice * 100;
       dollarDist.p240 = this.lastTradePrice - prior240LastPrice;
       dollarDist.p120 = this.lastTradePrice - prior120LastPrice;
       dollarDist.p60 = this.lastTradePrice - prior60LastPrice;
       dollarDist.p30 = this.lastTradePrice - prior30LastPrice;
       dollarDist.p15 = this.lastTradePrice - prior15LastPrice;
+      dollarDist.p5 = this.lastTradePrice - prior5LastPrice;
+      dollarDist.p1 = this.lastTradePrice - prior1LastPrice;
     }
 
     // For 1w, 1mo timeframes
@@ -543,9 +560,13 @@ class Security {
       [this.price_dist, this.dollar_dist],
       [res.p1W, dollarDist.p1W],
       [res.p1M, dollarDist.p1M],
+      [res.p1, dollarDist.p1],
+      [res.p5, dollarDist.p5]
     ];
 
     const tfFieldMap = {
+      '1m': 8,
+      '5m': 9,
       '15m': 0,
       '30m': 1,
       '1h': 2,
@@ -569,6 +590,8 @@ class Security {
     let prior60Last = null;
     let prior30Last = null;
     let prior15Last = null;
+    let prior5Last = null;
+    let prior1Last = null;
     for (let i = 1 ; i < this.lastHistory.length ; i ++) {
       const item = this.lastHistory[i];
       if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
@@ -585,6 +608,12 @@ class Security {
       }
       if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
         prior15Last = item;
+      }
+      if (now.getTime() - item.time.getTime() >= 5 * 60 * 1000) {
+        prior5Last = item;
+      }
+      if (now.getTime() - item.time.getTime() >= 1 * 60 * 1000) {
+        prior1Last = item;
       }
     }
     const momentum = this.highCount - this.lowCount;
@@ -613,12 +642,16 @@ class Security {
       m60: prior60Last ? prior60Last.highCount - prior60Last.lowCount : momentum,
       m30: prior30Last ? prior30Last.highCount - prior30Last.lowCount : momentum,
       m15: prior15Last ? prior15Last.highCount - prior15Last.lowCount : momentum,
+      m5: prior5Last ? prior5Last.highCount - prior5Last.lowCount : momentum,
+      m1: prior1Last ? prior1Last.highCount - prior1Last.lowCount : momentum,
       m: momentum,
       m1m,
       m1w
     };
 
     const tfFieldMap = {
+      '1m': 'm1',
+      '5m': 'm5',
       '15m': 'm15',
       '30m': 'm30',
       '1h': 'm60',
