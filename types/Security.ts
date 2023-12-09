@@ -132,6 +132,8 @@ class Security {
     this.sic_desc = sic_desc;
     this.list_date = list_date;
     this.VWAP = {
+      '1m': 0,
+      '5m': 0,
       '15m': 0,
       '30m': 0,
       '1h': 0,
@@ -142,6 +144,8 @@ class Security {
       '1mo': 0
     }
     this.VWAP_DIST = {
+      '1m': 0,
+      '5m': 0,
       '15m': 0,
       '30m': 0,
       '1h': 0,
@@ -152,6 +156,8 @@ class Security {
       '1mo': 0
     }
     this.squeeze = {
+      '1m': '-',
+      '5m': '-',
       '15m': '-',
       '30m': '-',
       '1h': '-',
@@ -162,6 +168,8 @@ class Security {
       '1mo': '-'
     };
     this.atr = {
+      '1m': 0,
+      '5m': 0,
       '15m': 0,
       '30m': 0,
       '1h': 0,
@@ -172,6 +180,8 @@ class Security {
       '1mo': 0
     };
     this.trend = {
+      '1m': [],
+      '5m': [],
       '15m': [],
       '30m': [],
       '1h': [],
@@ -182,6 +192,8 @@ class Security {
       '1mo': []
     };
     this.moneyFlowHistory = {
+      '1m': [],                         // values are never filled
+      '5m': [],                         // values are never filled
       '15m': [],
       '30m': [],
       '1h': [],
@@ -192,6 +204,8 @@ class Security {
       '1mo': []
     }
     this.volAggHistory = {
+      '1m': [],
+      '5m': [],
       '15m': [],
       '30m': [],
       '1h': [],
@@ -202,6 +216,8 @@ class Security {
       '1mo': []     // never used
     }
     this.volAggStatus = {
+      '1m': null,
+      '5m': null,
       '15m': null,
       '30m': null,
       '1h': null,
@@ -329,8 +345,10 @@ class Security {
   }
 
   onReceiveAgg(agg: Aggregate) {
-    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d'];
+    const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
     const tfMinutes = {
+      '1m': 1,
+      '5m': 5,
       '15m': 15,
       '30m': 30,
       '1h': 60,
@@ -800,7 +818,7 @@ class Security {
 
   getMoneyFlow(timeframe = null, realVol = false) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
       let item = [];
@@ -854,7 +872,7 @@ class Security {
 
   getMoneyFlowExtraData(realVol = false) {
     const res = {};
-    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
       try {
@@ -898,8 +916,10 @@ class Security {
   }
 
   getMoneyFlowHistoryData(tf): Array<SecurityVolAggItem> {
-    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
     const tfMinutes = {
+      '1m': 1,
+      '5m': 5,
       '15m': 15,
       '30m': 30,
       '1h': 60,
