@@ -728,10 +728,14 @@ class Security {
       vw1M.push(this.VWAP["1d"])
       vw1W.push(this.VWAP["1d"])
     }
-    const vw1MAvg = vw1M.length > 0 ? vw1M.reduce((total, num) => total + num, 0) / vw1M.length : 0;
+    const vw1MOAvg = vw1M.length > 0 ? vw1M.reduce((total, num) => total + num, 0) / vw1M.length : 0;
     const vw1WAvg = vw1W.length > 0 ? vw1W.reduce((total, num) => total + num, 0) / vw1W.length : 0;
+    const vw1MAvg = this.volAggHistory['1m'].length ? this.volAggHistory['1m'][0].vw : 0;
+    const vw5MAvg = this.volAggHistory['5m'].length ? this.volAggHistory['5m'][0].vw : 0;
 
     const totData = {
+      vw1m: parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)),
+      vw5m: parseFloat((vw5MAvg ? (this.lastTradePrice - vw5MAvg) / vw5MAvg * 100 : 0).toFixed(2)),
       vw15m: parseFloat((this.VWAP_DIST["15m"] || 0).toFixed(2)),
       vw30m: parseFloat((this.VWAP_DIST["30m"] || 0).toFixed(2)),
       vw1h: parseFloat((this.VWAP_DIST["1h"] || 0).toFixed(2)),
@@ -739,10 +743,12 @@ class Security {
       vw4h: parseFloat((this.VWAP_DIST["4h"] || 0).toFixed(2)),
       vw: parseFloat((this.VWAP_DIST["1d"] || 0).toFixed(2)),
       vw1W: parseFloat((vw1WAvg ? (this.lastTradePrice - vw1WAvg) / vw1WAvg * 100 : 0).toFixed(2)),
-      vw1M: parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)),
+      vw1M: parseFloat((vw1MOAvg ? (this.lastTradePrice - vw1MOAvg) / vw1MOAvg * 100 : 0).toFixed(2)),
     }
 
     const tfFieldMap = {
+      '1m': 'vw1m',
+      '5m': 'vw5m',
       '15m': 'vw15m',
       '30m': 'vw30m',
       '1h': 'vw1h',
