@@ -700,8 +700,12 @@ class Security {
       u1W: parseFloat((this.UV1W || 0).toFixed(2)),
       u1M: parseFloat((this.UV1M || 0).toFixed(2)),
     }
+    totData['u1m'] = totData['u15m'];
+    totData['u5m'] = totData['u15m'];
 
     const tfFieldMap = {
+      '1m': 'u1m',
+      '5m': 'u5m',
       '15m': 'u15m',
       '30m': 'u30m',
       '1h': 'u1h',
@@ -770,7 +774,7 @@ class Security {
 
   getSqueeze(timeframe = null) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       res.push(this.squeeze[tf]);
     }
@@ -782,7 +786,7 @@ class Security {
 
   getATR(timeframe = null) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       res.push(this.getATRForTimeframe(tf))
     }
@@ -812,7 +816,9 @@ class Security {
 
   getTrend(timeframe = null) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    this.trend['1m'] = [0, 0];
+    this.trend['5m'] = [0, 0];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       res.push(this.trend[tf]);
     }
