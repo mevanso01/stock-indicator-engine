@@ -40,6 +40,7 @@ export default class Polygon extends EventEmitter {
 			setTimeout(() => {
 				this.socket.emit('subscribe', 'T');
 				this.socket.emit('subscribe', 'AM');
+				this.socket.emit('subscribe', 'A');
 			}, 3000);
 		})
 		this.socket.on('connect_error', (e) => {

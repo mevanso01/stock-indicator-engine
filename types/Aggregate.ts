@@ -1,4 +1,5 @@
 class Aggregate {
+  ev: string;                   // Event Type ( A = Second Agg, AM = Minute Agg )
   symbol: string;
   tickVolume: number            // Tick Volume
   AV: number                    // Accumulated Volume ( Today )
@@ -17,7 +18,9 @@ class Aggregate {
 
   prev_VWAP: number;
 
-  constructor(symbol: string,
+  constructor(
+    ev: string,
+    symbol: string,
     tickVolume: number,            // Tick Volume
     AV: number,     // Accumulated Volume ( Today )
     officialOpeningPrice: number,  // Todays official opening price
@@ -30,6 +33,7 @@ class Aggregate {
     tickStartTimestamp: number,    // Tick Start Timestamp ( Unix MS )
     tickEndTimestamp: number,      // Tick End Timestamp ( Unix MS )
   ) {
+    this.ev = ev;
     this.symbol = symbol
     this.tickVolume = tickVolume
     this.AV = AV
@@ -56,13 +60,14 @@ class Aggregate {
     "h": 114.19,            // Tick High Price
     "l": 114.09,            // Tick Low Price
     "a": 114.1314,          // Tick Average / VWAP Price
+    "z": 685,               // The average trade size for this aggregate window
     "s": 1536036818784,     // Tick Start Timestamp ( Unix MS )
     "e": 1536036818784,     // Tick End Timestamp ( Unix MS )
 }
 */
 
   static create (p: any) {
-    return new Aggregate(p.sym, p.v, p.av, p.op, p.vw, p.o, p.c, p.h, p.l, p.a, p.s, p.e)
+    return new Aggregate(p.ev, p.sym, p.v, p.av, p.op, p.vw, p.o, p.c, p.h, p.l, p.a, p.s, p.e)
   }
 }
 

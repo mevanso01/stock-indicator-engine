@@ -553,12 +553,14 @@ class Server {
 
   /** */
   listenAgg() {
-    this.polygonClient.on('AM', agg => {
+    const eventHandler = agg => {
       // console.info('New Aggregate:', agg)
       if (this.marketOpen) { // receive only market open
         this.receiveAggregate(Aggregate.create(agg))
       }
-    })
+    }; 
+    this.polygonClient.on('AM', eventHandler)
+    this.polygonClient.on('A', eventHandler)
   }
 
   listenTrade() {
