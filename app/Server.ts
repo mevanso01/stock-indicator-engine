@@ -462,7 +462,7 @@ class Server {
       .pipe(new YearHighLowRecorder(this.securityDatastore))
 
     // Process Aggregate Event from Polygon
-    this.aggFilter = new AggFilter(this.securityDatastore)
+    this.aggFilter = new AggFilter(this.securityDatastore, this.rtStream)
     this.agStream = new Stream.Transform({ objectMode: true });
     this.agStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))

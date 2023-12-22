@@ -347,7 +347,8 @@ class Security {
   onReceiveAgg(agg: Aggregate) {
     const timeframesForAM = ['15m', '30m', '1h', '2h', '4h', '1d'];
     const timeframesForA = ['1m', '5m'];
-    const timeframes = agg.ev === 'AM' ? timeframesForAM : timeframesForA;
+    // const timeframes = agg.ev === 'AM' ? timeframesForAM : timeframesForA;
+    const timeframes = [...timeframesForA, ...timeframesForAM];
     const tfMinutes = {
       '1m': 1,
       '5m': 5,
