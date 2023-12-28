@@ -804,7 +804,10 @@ class Server {
       hasChanges = this.marketOpen;
 
       try {
+        console.log('DISCOVERY S3 UPDATE:', 'started', new Date());
         const data = await this.getDiscoveryData();
+
+        console.log('DISCOVERY S3 UPDATE:', 'data prepared', new Date());
 
         const s3obj_key = `${folder}/discovery-${moment().tz('America/New_York').format("YYYY-MM-DD")}.json`;
 
@@ -815,6 +818,7 @@ class Server {
           ContentType: "application/json"
         })
         await s3.send(putCommand);
+        console.log('DISCOVERY S3 UPDATE:', 'done', new Date());
       } catch (err) {
         console.log(err)
       }
@@ -840,9 +844,13 @@ class Server {
 
         const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
 
+        console.log('DISCOVERY CDN UPDATE:', 'started', new Date());
         Promise.all(timeframes.map(async (tf) => {
           try {
+            console.log('DISCOVERY CDN UPDATE:', tf, 'started', new Date());
             const data = await this.getDiscoveryData(tf);
+
+            console.log('DISCOVERY CDN UPDATE:', tf, 'data prepared', new Date());
 
             const cdn_s3obj_key = `${cdn_path}/discovery-${tf}.json`;
             const putCommand = new PutObjectCommand({
@@ -853,6 +861,7 @@ class Server {
             })
 
             await s3.send(putCommand);
+            console.log('DISCOVERY CDN UPDATE:', tf, 'done', new Date());
             // console.log('>>>>>>>>>>>>>', tf, 'CDN Discovery S3 updated');
           } catch (e) {
             console.log('Error CDN Discovery S3 update', tf, e);
@@ -874,6 +883,8 @@ class Server {
           try {
             const invalidationCommand = new CreateInvalidationCommand(params);
             await cloudfront.send(invalidationCommand);
+            console.log('DISCOVERY CDN UPDATE:', 'CDN invalidated', new Date());
+
             // console.log('>>>>>>>>>>>>>', 'CDN Invalidated')
           } catch (err1) {
             console.log('Error CDN Invalidation', err1);
