@@ -111,6 +111,10 @@ class Server {
   streamBackup: Array<any> = [];
   streamBkResetDate: Date;
 
+  hasChangesForTodayDiscoveryBackup = false;
+  hasChangesForCDNDiscoveryBackup = false;
+  hasChangesForMonthlyDiscoveryBackup = false;
+
   constructor(io: socketio.Server, app: any) {
     console.log('Server started ********************************');
     console.log('Number of Cores:', os.cpus().length)
@@ -415,6 +419,27 @@ class Server {
       if (date.getDay() < 6 && date.getDay() > 0) { // do not reset on saturday and sunday
         this.dailyReset()
       }
+      res.send({
+        success: true
+      })
+    })
+
+    this.app.post('/api/discovery/update/daily-backup', async (req, res) => {
+      await this.backupTodayDiscovery();
+      res.send({
+        success: true
+      })
+    })
+
+    this.app.post('/api/discovery/update/cdn-backup', async (req, res) => {
+      await this.backupCDNDiscovery();
+      res.send({
+        success: true
+      })
+    })
+
+    this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
+      await this.backupMonthlyDiscovery();
       res.send({
         success: true
       })
@@ -790,137 +815,132 @@ class Server {
   }
 
   scheduleTodayDiscoveryBackup() {
-    const folder = DISCOVERY_FOLDER || 'discovery';
-    const delay = DISCOVERY_DELAY;
-
     // Are there data changes after last save?
-    let hasChanges = false;
+    this.hasChangesForTodayDiscoveryBackup = false;
+  }
 
-    setInterval(async () => {
-      if (!this.marketOpen && !hasChanges) {
-        return;
-      }
+  async backupTodayDiscovery() {
+    const folder = DISCOVERY_FOLDER || 'discovery';
 
-      hasChanges = this.marketOpen;
+    if (!this.marketOpen && !this.hasChangesForTodayDiscoveryBackup) {
+      return;
+    }
 
-      try {
-        console.log('DISCOVERY S3 UPDATE:', 'started', new Date());
-        const data = await this.getDiscoveryData();
+    this.hasChangesForTodayDiscoveryBackup = this.marketOpen;
 
-        console.log('DISCOVERY S3 UPDATE:', 'data prepared', new Date());
+    try {
+      console.log('DISCOVERY S3 UPDATE:', 'started', new Date());
+      const data = await this.getDiscoveryData();
 
-        const s3obj_key = `${folder}/discovery-${moment().tz('America/New_York').format("YYYY-MM-DD")}.json`;
+      console.log('DISCOVERY S3 UPDATE:', 'data prepared', new Date());
 
-        const putCommand = new PutObjectCommand({
-          Bucket: "52highandlows",
-          Key: s3obj_key,
-          Body: JSON.stringify(data),
-          ContentType: "application/json"
-        })
-        await s3.send(putCommand);
-        console.log('DISCOVERY S3 UPDATE:', 'done', new Date());
-      } catch (err) {
-        console.log(err)
-      }
-    }, delay);
+      const s3obj_key = `${folder}/discovery-${moment().tz('America/New_York').format("YYYY-MM-DD")}.json`;
+
+      const putCommand = new PutObjectCommand({
+        Bucket: "52highandlows",
+        Key: s3obj_key,
+        Body: JSON.stringify(data),
+        ContentType: "application/json"
+      })
+      await s3.send(putCommand);
+      console.log('DISCOVERY S3 UPDATE:', 'done', new Date());
+    } catch (err) {
+      console.log(err)
+    }
   }
 
   scheduleCDNUpdate() {
+    // Are there data changes after last save?
+    this.hasChangesForCDNDiscoveryBackup = false;
+  }
+
+  async backupCDNDiscovery() {
     const cdn_path = DISCOVERY_CDN_PATH;
     const cdn_distribution_id = CDN_DISTRIBUTION_ID;
 
     if (cdn_path && cdn_distribution_id) {
-      const delay = DISCOVERY_CDN_DELAY
+      if (!this.marketOpen && !this.hasChangesForCDNDiscoveryBackup) {
+        return;
+      }
 
-      // Are there data changes after last save?
-      let hasChanges = false;
+      this.hasChangesForCDNDiscoveryBackup = this.marketOpen;
 
-      setInterval(async () => {
-        if (!this.marketOpen && !hasChanges) {
-          return;
+      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+
+      console.log('DISCOVERY CDN UPDATE:', 'started', new Date());
+      Promise.all(timeframes.map(async (tf) => {
+        try {
+          console.log('DISCOVERY CDN UPDATE:', tf, 'started', new Date());
+          const data = await this.getDiscoveryData(tf);
+
+          console.log('DISCOVERY CDN UPDATE:', tf, 'data prepared', new Date());
+
+          const cdn_s3obj_key = `${cdn_path}/discovery-${tf}.json`;
+          const putCommand = new PutObjectCommand({
+            Bucket: "momo-cdn-data",
+            Key: cdn_s3obj_key,
+            Body: JSON.stringify(data),
+            ContentType: "application/json"
+          })
+
+          await s3.send(putCommand);
+          console.log('DISCOVERY CDN UPDATE:', tf, 'done', new Date());
+          // console.log('>>>>>>>>>>>>>', tf, 'CDN Discovery S3 updated');
+        } catch (e) {
+          console.log('Error CDN Discovery S3 update', tf, e);
         }
-
-        hasChanges = this.marketOpen;
-
-        const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
-
-        console.log('DISCOVERY CDN UPDATE:', 'started', new Date());
-        Promise.all(timeframes.map(async (tf) => {
-          try {
-            console.log('DISCOVERY CDN UPDATE:', tf, 'started', new Date());
-            const data = await this.getDiscoveryData(tf);
-
-            console.log('DISCOVERY CDN UPDATE:', tf, 'data prepared', new Date());
-
-            const cdn_s3obj_key = `${cdn_path}/discovery-${tf}.json`;
-            const putCommand = new PutObjectCommand({
-              Bucket: "momo-cdn-data",
-              Key: cdn_s3obj_key,
-              Body: JSON.stringify(data),
-              ContentType: "application/json"
-            })
-
-            await s3.send(putCommand);
-            console.log('DISCOVERY CDN UPDATE:', tf, 'done', new Date());
-            // console.log('>>>>>>>>>>>>>', tf, 'CDN Discovery S3 updated');
-          } catch (e) {
-            console.log('Error CDN Discovery S3 update', tf, e);
-          }
-        })).then(async () => {
-          const params = {
-            DistributionId: cdn_distribution_id, /* required */
-            InvalidationBatch: { /* required */
-              CallerReference: `${(new Date()).getTime()}`, /* required */
-              Paths: { /* required */
-                Quantity: 1, /* required */
-                Items: [
-                  `/${cdn_path}/*`,
-                  /* more items */
-                ]
-              }
+      })).then(async () => {
+        const params = {
+          DistributionId: cdn_distribution_id, /* required */
+          InvalidationBatch: { /* required */
+            CallerReference: `${(new Date()).getTime()}`, /* required */
+            Paths: { /* required */
+              Quantity: 1, /* required */
+              Items: [
+                `/${cdn_path}/*`,
+                /* more items */
+              ]
             }
-          };
-          try {
-            const invalidationCommand = new CreateInvalidationCommand(params);
-            await cloudfront.send(invalidationCommand);
-            console.log('DISCOVERY CDN UPDATE:', 'CDN invalidated', new Date());
-
-            // console.log('>>>>>>>>>>>>>', 'CDN Invalidated')
-          } catch (err1) {
-            console.log('Error CDN Invalidation', err1);
           }
-        })
-      }, delay);
+        };
+        try {
+          const invalidationCommand = new CreateInvalidationCommand(params);
+          await cloudfront.send(invalidationCommand);
+          console.log('DISCOVERY CDN UPDATE:', 'CDN invalidated', new Date());
+
+          // console.log('>>>>>>>>>>>>>', 'CDN Invalidated')
+        } catch (err1) {
+          console.log('Error CDN Invalidation', err1);
+        }
+      })
     }
   }
 
   scheduleMonthlyDiscoveryBackup() {
-    const delay = DISCOVERY_DELAY;
-
     // Are there data changes after last save?
-    let hasChanges = false;
+    this.hasChangesForMonthlyDiscoveryBackup = false;
+  }
 
-    setInterval(() => {
-      if (!this.marketOpen && !hasChanges) {
-        return;
-      }
+  async backupMonthlyDiscovery() {
+    if (!this.marketOpen && !this.hasChangesForMonthlyDiscoveryBackup) {
+      return;
+    }
 
-      hasChanges = this.marketOpen;
+    this.hasChangesForMonthlyDiscoveryBackup = this.marketOpen;
 
-      for (const sset of this.securityDatastore._monthlyBaseData) {
-        const putCommand = new PutObjectCommand({
-          Bucket: "52highandlows",
-          Key: sset.s3Key,
-          Body: JSON.stringify(Array.from(sset.data.values())),
-          ContentType: "application/json"
+    for (const sset of this.securityDatastore._monthlyBaseData) {
+      const putCommand = new PutObjectCommand({
+        Bucket: "52highandlows",
+        Key: sset.s3Key,
+        Body: JSON.stringify(Array.from(sset.data.values())),
+        ContentType: "application/json"
+      })
+      s3.send(putCommand)
+        .then()
+        .catch(err => {
+          console.log(err);
         })
-        s3.send(putCommand)
-          .then()
-          .catch(err => {
-            console.log(err);
-          })
-      }
-    }, 3 * 60 * 1000);
+    }
   }
 
   async backupDiscoveryData() {
