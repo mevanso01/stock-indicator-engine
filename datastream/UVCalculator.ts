@@ -3,7 +3,6 @@ import moment = require('moment-timezone');
 import { getSnapshotBars, getSnapshotTickers } from '../app/Api'
 import SecurityDatastore = require('../app/SecurityDatastore');
 import Security = require('../types/Security');
-import UV = require('../types/UV');
 import SnapShotFetcher = require('../app/SnapShotFetcher');
 import { getMinuteOffsetESTBased } from '../utils/Helper';
 
@@ -273,6 +272,14 @@ class UVCalculator extends Stream.Transform {
 
     init () {
         this._snapShotFetcher.subscribe(this.fetchOne.bind(this))
+    }
+
+    schedule() {
+        setInterval(() => {
+            this._securityDatastore.forEach((security: Security) => {
+                security.calculateUV();
+            });
+        }, 60 * 1000);
     }
 
     // schedule() {

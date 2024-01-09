@@ -500,7 +500,7 @@ class Server {
       .pipe(this.priceFilter)
 
 
-    this.UV.init();
+    // this.UV.init();
     this.squeezeRecorder.init();
     this.moneyFlowRecorder.init();
     this.superTrendRecorder.init();
@@ -563,6 +563,7 @@ class Server {
     await this.closePriceFetcher.fetchAll()
     await this.newsFetcher.fetchAll()
     await this.UV.allWeekMonthly();
+    this.UV.schedule();
 
     await this.snapShotFetcher.fetchAll();
     this.snapShotFetcher.schedule();

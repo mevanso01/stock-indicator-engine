@@ -39,6 +39,8 @@ class Security {
 
   avgVolume = 0;    // Average volume
   UV = 0;           // Unusual volume: 1 day
+  UV1m = 0;         // Unusual volume: 1 min
+  UV5m = 0;         // Unusual volume: 5 min
   UV15m = 0;        // Unusual volume: 15 min
   UV30m = 0;        // Unusual volume: 30 min
   UV1h = 0;         // Unusual volume: 1 hour
@@ -117,6 +119,8 @@ class Security {
     this.lowCount = lowCount;
     this.avgVolume = avgVolume;
     this.UV = UV;
+    this.UV1m = 0;
+    this.UV5m = 0;
     this.UV15m = 0;
     this.UV30m = 0;
     this.UV1h = 0;
@@ -409,6 +413,90 @@ class Security {
     }
   }
 
+  calculateUV() {
+    try {
+      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+      const tfMinutes = {
+        '1m': 1,
+        '5m': 5,
+        '15m': 15,
+        '30m': 30,
+        '1h': 60,
+        '2h': 120,
+        '4h': 240,
+        '1d': 960
+      }
+      const sumVolPerTimeframe: TFObject<{
+        cnt: number;
+        sum: number;
+      }> = {
+        '1m': { cnt: 0, sum: 0 },
+        '5m': { cnt: 0, sum: 0 },
+        '15m': { cnt: 0, sum: 0 },
+        '30m': { cnt: 0, sum: 0 },
+        '1h': { cnt: 0, sum: 0 },
+        '2h': { cnt: 0, sum: 0 },
+        '4h': { cnt: 0, sum: 0 },
+        '1d': { cnt: 0, sum: 0 },
+        '1w': null,
+        '1mo': null
+      };
+      const avgVolPerTimeframe: TFObject<number> = {
+        '1m': 0,
+        '5m': 0,
+        '15m': 0,
+        '30m': 0,
+        '1h': 0,
+        '2h': 0,
+        '4h': 0,
+        '1d': 0,
+        '1w': null,
+        '1mo': null
+      };
+      const now = moment(new Date());
+      const minuteOffset = getMinuteOffsetESTBased(new Date());
+      for (const item of this.volAggHistory['1m'] || []) {
+        const { v, t } = item;
+        for (const tf of timeframes) {
+          const mt = moment(new Date(t + tfMinutes[tf] * 60 * 1000));
+          if (mt.isSameOrAfter(now)) {
+            sumVolPerTimeframe[tf].cnt ++;
+            sumVolPerTimeframe[tf].sum += v;
+          }
+        }
+      }
+      for (const tf of timeframes) {
+        const { cnt, sum } = sumVolPerTimeframe[tf];
+        if (!cnt) {
+          avgVolPerTimeframe[tf] = Number((sum / cnt).toFixed(4));
+        }
+      }
+
+      const fieldMap: TFObject<string> = {
+        '1m': 'UV1m',
+        '5m': 'UV5m',
+        '15m': 'UV15m',
+        '30m': 'UV30m',
+        '1h': 'UV1h',
+        '2h': 'UV2h',
+        '4h': 'UV4h',
+        '1d': 'UV',
+        '1w': null,
+        '1mo': null
+      };
+      for (const tf of timeframes) {
+        if (!this.volAvgData[minuteOffset][tf]) {
+          this[fieldMap[tf]] = 0;
+        } else {
+          this[fieldMap[tf]] = Math.floor((avgVolPerTimeframe[tf] - this.volAvgData[minuteOffset][tf]) / this.volAvgData[minuteOffset][tf] * 100 * 100) / 100;
+          this[fieldMap[tf]] = this[fieldMap[tf]].toFixed(4);
+        }
+      }
+    } catch (e) {
+      console.info('Security:calculateUV', this.symbol, e);
+    }
+  }
+
   onReceiveTrade(trade: TradePrice) {
     // save price & date
     let shouldeOverride = false;
@@ -536,7 +624,10 @@ class Security {
         volAggHistory.shift()
       }
       volAggHistory.unshift(aggItem);
-      volAggHistory.splice(10);
+      if (tf !== '1m') {
+        // Keep history for 1m timeframe for UVol calculation, for other timeframes cut it off to length 10
+        volAggHistory.splice(10);
+      }
     }
   }
 
@@ -796,6 +887,8 @@ class Security {
   getUVolList(timeframe = null) {
     const totData = {
       u: parseFloat((this.UV || 0).toFixed(2)),
+      u1m: parseFloat((this.UV1m || 0).toFixed(2)),
+      u5m: parseFloat((this.UV5m || 0).toFixed(2)),
       u15m: parseFloat((this.UV15m || 0).toFixed(2)),
       u30m: parseFloat((this.UV30m || 0).toFixed(2)),
       u1h: parseFloat((this.UV1h || 0).toFixed(2)),
@@ -804,8 +897,6 @@ class Security {
       u1W: parseFloat((this.UV1W || 0).toFixed(2)),
       u1M: parseFloat((this.UV1M || 0).toFixed(2)),
     }
-    totData['u1m'] = totData['u15m'];
-    totData['u5m'] = totData['u15m'];
 
     const tfFieldMap = {
       '1m': 'u1m',
