@@ -8,6 +8,7 @@ import { getSnapshotBars, getStockSplit } from '../app/Api'
 import { TFObject } from "./TFObject";
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
+import { getMinuteOffsetESTBased } from '../utils/Helper';
 
 class Security {
   symbol: string;
@@ -67,6 +68,9 @@ class Security {
   moneyFlowHistory: TFObject<Array<SecurityVolAggItem>> = null;       // Last 10 data points(vw, v) for every timeframe, In descending Order
   volAggHistory: TFObject<Array<SecurityVolAggItem>> = null;          // (vw, v) aggs data for today for every timeframe, In decending Order
   volAggStatus: TFObject<SecurityVolAggStatus> = null;                // status data for vol agg calculation
+  volAvgData: {
+    [minute: number]: TFObject<number>
+  } = null;                                                           // Last 30 days volume average data for each minute of the day for each timeframe window
   splitHistory: Array<any> = null;        // Last 30 day stock split history
 
   constructor(
@@ -227,6 +231,7 @@ class Security {
       '1w': null,     // never used
       '1mo': null     // never used
     }
+    this.volAvgData = {};
     this.splitHistory = [];
 
     if (this.exchange == "nasdaq") {
@@ -287,6 +292,102 @@ class Security {
         }
         if (t.isAfter(t1Wago)) {
           this.vw1WHistory.push(ticker.vw)
+        }
+      }
+    } catch (e) {
+      console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
+    }
+
+    // Prepare base data for UVol calculation
+    try {
+      // Get last 40 days
+      const from_date = moment().tz('America/New_York').subtract(40, 'days').format('YYYY-MM-DD');    // 40 days before
+      const to_date = moment().tz('America/New_York').format('YYYY-MM-DD');                           // current day
+      const aggs = await getSnapshotBars({
+        symbol: this.symbol,
+        from_date,
+        to_date,
+        interval: 'minute',
+        multipler: 1,
+        sort: 'asc',
+        limit: 50000
+      });
+      const sumVolPerMinute: {
+        [minute: number]: {
+          cnt: number;
+          sum: number;
+        }
+      } = {};
+      const sumVolPerMinuteTimeframe: {
+        [minute: number]: TFObject<{
+          cnt: number;
+          sum: number;
+        }>
+      } = {};
+      for (const agg of aggs) {
+        const {v, t} = agg;
+        const min = getMinuteOffsetESTBased(t);
+        if (!sumVolPerMinute[min]) {
+          sumVolPerMinute[min] = {
+            cnt: 0,
+            sum: 0
+          }
+        }
+        sumVolPerMinute[min].cnt ++;
+        sumVolPerMinute[min].sum += v;
+      }
+      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+      const tfMinutes = {
+        '1m': 1,
+        '5m': 5,
+        '15m': 15,
+        '30m': 30,
+        '1h': 60,
+        '2h': 120,
+        '4h': 240,
+        '1d': 1440
+      }
+      for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
+        sumVolPerMinuteTimeframe[minuteOffset] = {
+          '1m': { cnt: 0, sum: 0 },
+          '5m': { cnt: 0, sum: 0 },
+          '15m': { cnt: 0, sum: 0 },
+          '30m': { cnt: 0, sum: 0 },
+          '1h': { cnt: 0, sum: 0 },
+          '2h': { cnt: 0, sum: 0 },
+          '4h': { cnt: 0, sum: 0 },
+          '1d': { cnt: 0, sum: 0 },
+          '1w': null,
+          '1mo': null
+        }
+      }
+      for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
+        const { cnt, sum } = sumVolPerMinute[minuteOffset];
+        for (const tf of timeframes) {
+          for (let minute = minuteOffset ; minute < minuteOffset + tfMinutes[tf] && minute < 1200 ; minute ++) {
+            sumVolPerMinuteTimeframe[minute][tf].cnt += cnt;
+            sumVolPerMinuteTimeframe[minute][tf].sum += sum;
+          }
+        }
+      }
+      for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
+        this.volAvgData[minuteOffset] = {
+          '1m': 0,
+          '5m': 0,
+          '15m': 0,
+          '30m': 0,
+          '1h': 0,
+          '2h': 0,
+          '4h': 0,
+          '1d': 0,
+          '1w': null,
+          '1mo': null
+        }
+        for (const tf of timeframes) {
+          const { cnt, sum } = sumVolPerMinuteTimeframe[minuteOffset][tf];
+          if (!cnt) {
+            this.volAvgData[minuteOffset][tf] = Number((sum / cnt).toFixed(4));
+          }
         }
       }
     } catch (e) {

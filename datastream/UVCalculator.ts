@@ -5,6 +5,7 @@ import SecurityDatastore = require('../app/SecurityDatastore');
 import Security = require('../types/Security');
 import UV = require('../types/UV');
 import SnapShotFetcher = require('../app/SnapShotFetcher');
+import { getMinuteOffsetESTBased } from '../utils/Helper';
 
 class UVCalculator extends Stream.Transform {
     _securityDatastore: SecurityDatastore;
@@ -22,12 +23,6 @@ class UVCalculator extends Stream.Transform {
     // eslint-disable-next-line @typescript-eslint/ban-types
     _flush(done: Function) {
         done();
-    }
-
-    minOffset(timestamp) { // by milli seconds
-        const m = moment(timestamp).tz('America/New_York');
-        const minute_offset = m.hours() * 60 + m.minutes(); // offset from 00:00 by minute on EST
-        return minute_offset;
     }
 
     formatDate(timestamp) {
@@ -153,7 +148,7 @@ class UVCalculator extends Stream.Transform {
             }
 
             const timestamp = currentTicker.updated / 1000000
-            const currentMin = this.minOffset(timestamp)
+            const currentMin = getMinuteOffsetESTBased(timestamp);
             // currentMin -= currentMin % 15;
 
             const tickers15mToday = [];
@@ -173,7 +168,7 @@ class UVCalculator extends Stream.Transform {
 
             for (let i = 0; i < tickers.length; i++) {
                 const ticker = tickers[i]
-                const min = this.minOffset(ticker.t)
+                const min = getMinuteOffsetESTBased(ticker.t);
                 const date = this.formatDate(ticker.t);
                 if (currentMin - min >= 0) {
                     if (date === today) {
