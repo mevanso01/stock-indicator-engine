@@ -391,7 +391,7 @@ class Security {
         }
         for (const tf of timeframes) {
           const { cnt, sum } = sumVolPerMinuteTimeframe[minuteOffset][tf];
-          if (!cnt) {
+          if (cnt) {
             this.volAvgData[minuteOffset][tf] = Number((sum / cnt).toFixed(4));
           }
         }
