@@ -491,7 +491,7 @@ class Security {
           this[fieldMap[tf]] = 0;
         } else {
           this[fieldMap[tf]] = Math.floor((avgVolPerTimeframe[tf] - this.volAvgData[minuteOffset][tf]) / this.volAvgData[minuteOffset][tf] * 100 * 100) / 100;
-          this[fieldMap[tf]] = this[fieldMap[tf]].toFixed(4);
+          this[fieldMap[tf]] = Number(this[fieldMap[tf]].toFixed(4));
         }
       }
     } catch (e) {
