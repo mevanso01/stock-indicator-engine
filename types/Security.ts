@@ -366,11 +366,13 @@ class Security {
         }
       }
       for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
-        const { cnt, sum } = sumVolPerMinute[minuteOffset];
-        for (const tf of timeframes) {
-          for (let minute = minuteOffset ; minute < minuteOffset + tfMinutes[tf] && minute < 1200 ; minute ++) {
-            sumVolPerMinuteTimeframe[minute][tf].cnt += cnt;
-            sumVolPerMinuteTimeframe[minute][tf].sum += sum;
+        if (sumVolPerMinute[minuteOffset]) {
+          const { cnt, sum } = sumVolPerMinute[minuteOffset];
+          for (const tf of timeframes) {
+            for (let minute = minuteOffset ; minute < minuteOffset + tfMinutes[tf] && minute < 1200 ; minute ++) {
+              sumVolPerMinuteTimeframe[minute][tf].cnt += cnt;
+              sumVolPerMinuteTimeframe[minute][tf].sum += sum;
+            }
           }
         }
       }
@@ -485,7 +487,7 @@ class Security {
         '1mo': null
       };
       for (const tf of timeframes) {
-        if (!this.volAvgData[minuteOffset][tf]) {
+        if (!this.volAvgData?.[minuteOffset]?.[tf]) {
           this[fieldMap[tf]] = 0;
         } else {
           this[fieldMap[tf]] = Math.floor((avgVolPerTimeframe[tf] - this.volAvgData[minuteOffset][tf]) / this.volAvgData[minuteOffset][tf] * 100 * 100) / 100;
