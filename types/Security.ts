@@ -469,7 +469,7 @@ class Security {
       }
       for (const tf of timeframes) {
         const { cnt, sum } = sumVolPerTimeframe[tf];
-        if (!cnt) {
+        if (cnt) {
           avgVolPerTimeframe[tf] = Number((sum / cnt).toFixed(4));
         }
       }
