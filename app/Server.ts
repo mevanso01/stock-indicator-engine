@@ -445,6 +445,13 @@ class Server {
       })
     })
 
+    this.app.post('/api/discovery/update/uv', async (req, res) => {
+      this.calculateUV();
+      res.send({
+        success: true
+      })
+    })
+
     this.snapShotFetcher = new SnapShotFetcher(this.securityDatastore);
     this.squeezeRecorder = new SqueezeRecorder(this.securityDatastore, this.snapShotFetcher);
     this.superTrendRecorder = new SuperTrendRecorder(this.securityDatastore, this.snapShotFetcher);
@@ -563,7 +570,6 @@ class Server {
     await this.closePriceFetcher.fetchAll()
     await this.newsFetcher.fetchAll()
     await this.UV.allWeekMonthly();
-    this.UV.schedule();
 
     await this.snapShotFetcher.fetchAll();
     this.snapShotFetcher.schedule();
@@ -1025,6 +1031,22 @@ class Server {
       }
     } catch(err) {
       console.log(err);
+    }
+  }
+
+  calculateUV() {
+    const now = new Date();
+    const mnow = moment(now);
+    const marketOpen = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
+    const marketClose = moment(now).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
+    if (this.marketOpen && mnow.isBetween(marketOpen, marketClose)) {
+      this.securityDatastore.forEach((security: Security) => {
+        try {
+          security.calculateUV();
+        } catch (error) {
+          console.log('Server: calculateUV', security.symbol, error);
+        }
+      })
     }
   }
 }
