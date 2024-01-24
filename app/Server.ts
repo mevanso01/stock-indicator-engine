@@ -164,6 +164,7 @@ class Server {
         delete item['lastHistory'];
         delete item['volAggHistory'];
         delete item['volAggStatus'];
+        delete item['volAvgData'];
         delete item['last1MHistory'];
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
@@ -185,6 +186,7 @@ class Server {
         delete item['lastHistory'];
         delete item['volAggHistory'];
         delete item['volAggStatus'];
+        delete item['volAvgData'];
         delete item['last1MHistory'];
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
@@ -254,8 +256,15 @@ class Server {
     });
 
     this.app.get('/api/stats/:symbol', (req, res) => {
-      console.info('GET symbol stats:', req.params.symbol)
+      // console.info('GET stats symbol:', req.params.symbol)
       res.send(this.securityDatastore.getSecurity(req.params.symbol))
+    });
+
+    this.app.get('/api/stats/symbol/cnt', (req, res) => {
+      // console.info('GET stats symbol count:', req.params.symbol)
+      res.send({
+        total: this.securityDatastore.getTotalCount()
+      });
     });
 
     this.app.get('/api/real-volume/:symbol', (req, res) => {
