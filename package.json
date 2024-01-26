@@ -57,7 +57,7 @@
   "scripts": {
     "test": "mocha -R spec -b --recursive --harmony",
     "lint": "eslint -c .eslintrc.json .",
-    "start": "node --max-old-space-size=12288 app",
+    "start": "node --max-old-space-size=24576 app",
     "build": "tsc",
     "build:watch": "tsc -w"
   },
