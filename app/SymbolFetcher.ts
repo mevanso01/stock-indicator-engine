@@ -283,9 +283,7 @@ class SymbolFetcher {
 
     for(let i = 0; i < groups.length; i ++) {
       await Promise.all(groups[i].map((async security => {
-        await security.fetchAggHistoryDetails({
-          fetchUVol: true
-        });
+        await security.fetchAggHistoryDetails();
       })))
     }
   }

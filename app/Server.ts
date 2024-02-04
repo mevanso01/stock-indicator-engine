@@ -454,13 +454,6 @@ class Server {
       })
     })
 
-    this.app.post('/api/discovery/update/uv', async (req, res) => {
-      this.calculateUV();
-      res.send({
-        success: true
-      })
-    })
-
     this.snapShotFetcher = new SnapShotFetcher(this.securityDatastore);
     this.squeezeRecorder = new SqueezeRecorder(this.securityDatastore, this.snapShotFetcher);
     this.superTrendRecorder = new SuperTrendRecorder(this.securityDatastore, this.snapShotFetcher);
@@ -474,7 +467,7 @@ class Server {
     this.yearHighLowFetcher = new YearHighLowFetcher(this.securityDatastore);
     this.closePriceFetcher = new ClosePriceFetcher(this.securityDatastore);
     this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
-    this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
+    // this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
 
 
     // Discovery Realtime update handling
@@ -578,7 +571,7 @@ class Server {
     await this.yearHighLowFetcher.fetchAll()
     await this.closePriceFetcher.fetchAll()
     await this.newsFetcher.fetchAll()
-    await this.UV.allWeekMonthly();
+    // await this.UV.allWeekMonthly();
 
     await this.snapShotFetcher.fetchAll();
     this.snapShotFetcher.schedule();
@@ -724,7 +717,7 @@ class Server {
         ll: (security.latestLow || {}).price || 0,          // latest low price
         pl: security.priorDayLast,                          // prior day last
         ...security.getMomentumList(this.securityDatastore, timeframe),
-        ...security.getUVolList(timeframe),
+        // ...security.getUVolList(timeframe),
         ...security.getVWapList(timeframe),
         e: security.sector,
         f: this.securityDatastore.getFloat(security.symbol),

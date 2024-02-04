@@ -629,10 +629,7 @@ class Security {
         volAggHistory.shift()
       }
       volAggHistory.unshift(aggItem);
-      if (tf !== '1m') {
-        // Keep history for 1m timeframe for UVol calculation, for other timeframes cut it off to length 10
-        volAggHistory.splice(10);
-      }
+      volAggHistory.splice(10);
     }
   }
 
