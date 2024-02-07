@@ -973,7 +973,8 @@ class Security {
     const res = [];
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
-      res.push(this.squeeze[tf]);
+      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
+      res.push(this.squeeze[tfTransformed]);
     }
     if (timeframe) {
       return res[0];
@@ -985,7 +986,8 @@ class Security {
     const res = [];
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
-      res.push(this.getATRForTimeframe(tf))
+      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
+      res.push(this.getATRForTimeframe(tfTransformed))
     }
     if (timeframe) {
       return res[0];
@@ -1017,7 +1019,8 @@ class Security {
     this.trend['5m'] = [0, 0];
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
-      res.push(this.trend[tf]);
+      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
+      res.push(this.trend[tfTransformed]);
     }
     if (timeframe) {
       return res[0];
