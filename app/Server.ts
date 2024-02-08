@@ -877,7 +877,7 @@ class Server {
       const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
 
       console.log('DISCOVERY CDN UPDATE:', 'started', new Date());
-      Promise.all(timeframes.map(async (tf) => {
+      return Promise.all(timeframes.map(async (tf) => {
         try {
           console.log('DISCOVERY CDN UPDATE:', tf, 'started', new Date());
           const data = await this.getDiscoveryData(tf);
@@ -944,7 +944,7 @@ class Server {
         Body: JSON.stringify(Array.from(sset.data.values())),
         ContentType: "application/json"
       })
-      s3.send(putCommand)
+      return s3.send(putCommand)
         .then()
         .catch(err => {
           console.log(err);
