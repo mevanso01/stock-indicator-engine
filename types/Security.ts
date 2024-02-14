@@ -274,29 +274,27 @@ class Security {
         sort: 'desc'
       })
       // console.log("Fetched Agg history data:", this.symbol);
-      if (!Array.isArray(tickers)) {
-        return;
-      }
-
-      const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
-      const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
-      for (const ticker of tickers) {
-        const t = moment(ticker.t);
-        this.v6MHistory.push({
-          v: ticker.v,
-          t: ticker.t
-        })
-        if (t.isAfter(t1Mago)) {
-          this.last1MHistory.push({
-            c: ticker.c,
-            t: ticker.t
-          });
-        }
-        if (t.isAfter(t1Mago)) {
-          this.vw1MHistory.push(ticker.vw)
-        }
-        if (t.isAfter(t1Wago)) {
-          this.vw1WHistory.push(ticker.vw)
+      if (Array.isArray(tickers)) {
+        const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+        const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+        for (const ticker of tickers) {
+          const t = moment(ticker.t);
+          // this.v6MHistory.push({
+          //   v: ticker.v,
+          //   t: ticker.t
+          // })
+          if (t.isAfter(t1Mago)) {
+            this.last1MHistory.push({
+              c: ticker.c,
+              t: ticker.t
+            });
+          }
+          if (t.isAfter(t1Mago)) {
+            this.vw1MHistory.push(ticker.vw)
+          }
+          if (t.isAfter(t1Wago)) {
+            this.vw1WHistory.push(ticker.vw)
+          }
         }
       }
     } catch (e) {
