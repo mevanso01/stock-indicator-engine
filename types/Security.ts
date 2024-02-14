@@ -552,7 +552,7 @@ class Security {
       '1d': 960
     }
 
-    let now = new Date();
+    let now = new Date(agg.tickStartTimestamp);
     let mnow = moment(now);
 
     const marketOpen = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);

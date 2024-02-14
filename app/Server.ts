@@ -593,7 +593,7 @@ class Server {
         this.receiveAggregate(Aggregate.create(agg))
       }
     }; 
-    this.polygonClient.on('AM', eventHandler)
+    // this.polygonClient.on('AM', eventHandler)
     this.polygonClient.on('A', eventHandler)
   }
 
