@@ -143,6 +143,12 @@ const config = convict({
     format: Number,
     default: 1 * 1000,
     env: "REALTIME_EMIT_FREQUENCY"
+  },
+  cdnInvalidation: {
+    doc: "Enabled/disable Discovery CDN Invalidation",
+    format: Boolean,
+    default: false,
+    env: "DISCOVERY_CDN_INVALIDATION"
   }
 });
 

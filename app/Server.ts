@@ -899,27 +899,29 @@ class Server {
           console.log('Error CDN Discovery S3 update', tf, e);
         }
       })).then(async () => {
-        const params = {
-          DistributionId: cdn_distribution_id, /* required */
-          InvalidationBatch: { /* required */
-            CallerReference: `${(new Date()).getTime()}`, /* required */
-            Paths: { /* required */
-              Quantity: 1, /* required */
-              Items: [
-                `/${cdn_path}/*`,
-                /* more items */
-              ]
+        if (config.get('cdnInvalidation')) {
+          const params = {
+            DistributionId: cdn_distribution_id, /* required */
+            InvalidationBatch: { /* required */
+              CallerReference: `${(new Date()).getTime()}`, /* required */
+              Paths: { /* required */
+                Quantity: 1, /* required */
+                Items: [
+                  `/${cdn_path}/*`,
+                  /* more items */
+                ]
+              }
             }
-          }
-        };
-        try {
-          const invalidationCommand = new CreateInvalidationCommand(params);
-          await cloudfront.send(invalidationCommand);
-          console.log('DISCOVERY CDN UPDATE:', 'CDN invalidated', new Date());
+          };
+          try {
+            const invalidationCommand = new CreateInvalidationCommand(params);
+            await cloudfront.send(invalidationCommand);
+            console.log('DISCOVERY CDN UPDATE:', 'CDN invalidated', new Date());
 
-          // console.log('>>>>>>>>>>>>>', 'CDN Invalidated')
-        } catch (err1) {
-          console.log('Error CDN Invalidation', err1);
+            // console.log('>>>>>>>>>>>>>', 'CDN Invalidated')
+          } catch (err1) {
+            console.log('Error CDN Invalidation', err1);
+          }
         }
       })
     }
