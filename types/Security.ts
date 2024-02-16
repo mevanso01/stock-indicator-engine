@@ -503,7 +503,7 @@ class Security {
   onReceiveTrade(trade: TradePrice) {
     // save price & date
     let shouldeOverride = false;
-    const now = new Date();
+    const now = trade.timestamp;
     if (!Array.isArray(this.lastHistory)) {
       this.lastHistory = [];
     }
@@ -669,28 +669,36 @@ class Security {
       let prior15LastPrice = this.lastHistory[0].price;
       let prior5LastPrice = this.lastHistory[0].price;
       let prior1LastPrice = this.lastHistory[0].price;
+      const prior240timeWindowEnd = moment(now).subtract(240, 'minutes').set('seconds', 60);
+      const prior120timeWindowEnd = moment(now).subtract(120, 'minutes').set('seconds', 60);
+      const prior60timeWindowEnd = moment(now).subtract(60, 'minutes').set('seconds', 60);
+      const prior30timeWindowEnd = moment(now).subtract(30, 'minutes').set('seconds', 60);
+      const prior15timeWindowEnd = moment(now).subtract(15, 'minutes').set('seconds', 60);
+      const prior5timeWindowEnd = moment(now).subtract(5, 'minutes').set('seconds', 60);
+      const prior1timeWindowEnd = moment(now).subtract(1, 'minutes').set('seconds', 60);
 
       for (let i = 1 ; i < this.lastHistory.length ; i ++) {
         const item = this.lastHistory[i];
-        if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
+        const mItemTime = moment(item.time);
+        if (prior240timeWindowEnd.isAfter(mItemTime)) {
           prior240LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 2 * 60 * 60 * 1000) {
+        if (prior120timeWindowEnd.isAfter(mItemTime)) {
           prior120LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 1 * 60 * 60 * 1000) {
+        if (prior60timeWindowEnd.isAfter(mItemTime)) {
           prior60LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 30 * 60 * 1000) {
+        if (prior30timeWindowEnd.isAfter(mItemTime)) {
           prior30LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
+        if (prior15timeWindowEnd.isAfter(mItemTime)) {
           prior15LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 5 * 60 * 1000) {
+        if (prior5timeWindowEnd.isAfter(mItemTime)) {
           prior5LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 1 * 60 * 1000) {
+        if (prior1timeWindowEnd.isAfter(mItemTime)) {
           prior1LastPrice = item.price;
         }
       }
@@ -805,27 +813,35 @@ class Security {
     let prior15Last = null;
     let prior5Last = null;
     let prior1Last = null;
+    const prior240timeWindowEnd = moment(now).subtract(240, 'minutes').set('seconds', 60);
+    const prior120timeWindowEnd = moment(now).subtract(120, 'minutes').set('seconds', 60);
+    const prior60timeWindowEnd = moment(now).subtract(60, 'minutes').set('seconds', 60);
+    const prior30timeWindowEnd = moment(now).subtract(30, 'minutes').set('seconds', 60);
+    const prior15timeWindowEnd = moment(now).subtract(15, 'minutes').set('seconds', 60);
+    const prior5timeWindowEnd = moment(now).subtract(5, 'minutes').set('seconds', 60);
+    const prior1timeWindowEnd = moment(now).subtract(1, 'minutes').set('seconds', 60);
     for (let i = 1 ; i < this.lastHistory.length ; i ++) {
       const item = this.lastHistory[i];
-      if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
+      const mItemTime = moment(item.time);
+      if (prior240timeWindowEnd.isAfter(mItemTime)) {
         prior240Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 2 * 60 * 60 * 1000) {
+      if (prior120timeWindowEnd.isAfter(mItemTime)) {
         prior120Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 1 * 60 * 60 * 1000) {
+      if (prior60timeWindowEnd.isAfter(mItemTime)) {
         prior60Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 30 * 60 * 1000) {
+      if (prior30timeWindowEnd.isAfter(mItemTime)) {
         prior30Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
+      if (prior15timeWindowEnd.isAfter(mItemTime)) {
         prior15Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 5 * 60 * 1000) {
+      if (prior5timeWindowEnd.isAfter(mItemTime)) {
         prior5Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 1 * 60 * 1000) {
+      if (prior1timeWindowEnd.isAfter(mItemTime)) {
         prior1Last = item;
       }
     }

@@ -304,8 +304,7 @@ class Server {
     this.app.post('/api/test_trade', (req, res) => {
       console.info('Test Create Trade:', req.body)
       const tradeSignal = req.body
-      tradeSignal.t = Date.now()
-      this.receiveTradeMessage(new Trade(tradeSignal.sym, tradeSignal.p))
+      this.receiveTradeMessage(new Trade(tradeSignal.sym, tradeSignal.p, Date.now()))
       res.send('OK')
     });
 
@@ -357,7 +356,7 @@ class Server {
         stock.priorDayLast = 9
         this.securityDatastore.setSecurity(stock)
       }
-      this.receiveTradeMessage(new Trade('TEST', stock.lastTradePrice + 0.2));
+      this.receiveTradeMessage(new Trade('TEST', stock.lastTradePrice + 0.2, Date.now()));
       res.send(status)
     });
 
@@ -607,7 +606,7 @@ class Server {
       uniqTrades
         .filter(json => json.p > 0)
         .forEach(json => {
-          const trade = new Trade(json.sym, json.p)
+          const trade = new Trade(json.sym, json.p, json.t)
           trade.price = Math.round(trade.price * 100) / 100
           this.receiveTradeMessage(trade);
         });
@@ -663,7 +662,7 @@ class Server {
       trade.sector = security.sector
     }
     if (security) {
-      const tradePrice = new TradePrice(trade.symbol, trade.price, null)
+      const tradePrice = new TradePrice(trade.symbol, trade.price, null, trade.timestamp.getTime())
       this.priceStream.push(tradePrice)
       this.rtStream.push(tradePrice)
     }
