@@ -274,13 +274,13 @@ class UVCalculator extends Stream.Transform {
         this._snapShotFetcher.subscribe(this.fetchOne.bind(this))
     }
 
-    schedule() {
-        setInterval(() => {
-            this._securityDatastore.forEach((security: Security) => {
-                security.calculateUV();
-            });
-        }, 60 * 1000);
-    }
+    // schedule() {
+    //     setInterval(() => {
+    //         this._securityDatastore.forEach((security: Security) => {
+    //             security.calculateUV();
+    //         });
+    //     }, 60 * 1000);
+    // }
 
     // schedule() {
     //     console.info("UVCalculator: frequency", this.frequency);

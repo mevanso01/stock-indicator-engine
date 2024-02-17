@@ -1036,22 +1036,6 @@ class Server {
       console.log(err);
     }
   }
-
-  calculateUV() {
-    const now = new Date();
-    const mnow = moment(now);
-    const marketOpen = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
-    const marketClose = moment(now).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
-    if (this.marketOpen && mnow.isBetween(marketOpen, marketClose)) {
-      this.securityDatastore.forEach((security: Security) => {
-        try {
-          security.calculateUV();
-        } catch (error) {
-          console.log('Server: calculateUV', security.symbol, error);
-        }
-      })
-    }
-  }
 }
 
 export = Server;
