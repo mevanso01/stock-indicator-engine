@@ -97,9 +97,9 @@ export const getSnapshotTicker = async (symbol) => {
   }
 }
 
-export const getSnapshotBars = async ({symbol, from_date, to_date, interval, sort, multipler}) => {
+export const getSnapshotBars = async ({symbol, from_date, to_date, interval, sort, multipler, limit = 5000}) => {
   try {
-    const res = await fetch(`https://api.polygon.io/v2/aggs/ticker/${symbol}/range/${multipler}/${interval}/${from_date}/${to_date}?unadjusted=false&sort=${sort}&apiKey=${POLYGON_API_KEY}`, {
+    const res = await fetch(`https://api.polygon.io/v2/aggs/ticker/${symbol}/range/${multipler}/${interval}/${from_date}/${to_date}?unadjusted=false&sort=${sort}&limit=${limit}&apiKey=${POLYGON_API_KEY}`, {
       agent
     })
     const data = await res.json()

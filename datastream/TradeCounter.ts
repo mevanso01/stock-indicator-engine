@@ -108,7 +108,7 @@ class TradeCounter extends Stream.Transform {
     // Update last 4 hour high/low counts
     for (let i = 0 ; i < security.lastHistory.length ; i ++) {
       const item = security.lastHistory[i];
-      const trade1 = new Trade(trade.symbol, trade.price);
+      const trade1 = new Trade(trade.symbol, trade.price, trade.timestamp.getTime());
       if (!item.latestHigh && !item.latestLow) {
         if (item.price < trade1.price) {
           trade1.dailyCount = ++item.highCount;

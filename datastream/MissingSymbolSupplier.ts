@@ -56,6 +56,10 @@ class MissingSymbolSupplier extends Stream.Transform {
   async process(symbol: string) {
     let security: Security = this.securityDatastore.getSecurity(symbol);
     if (!security) {
+      // console.log(
+      //   "MissingSymbolSupplier.process triggered:",
+      //   symbol
+      // );
       try {
         security = new Security(symbol);
         this.securityDatastore.setSecurity(security);
@@ -67,7 +71,7 @@ class MissingSymbolSupplier extends Stream.Transform {
         security = this.securityDatastore.getSecurity(symbol);
         await security.fetchStockSplits();
         await security.fetchAggHistoryDetails();
-        await this.UV.singleWeekMonthly(security);
+        // await this.UV.singleWeekMonthly(security);
       } catch (err) {
         console.log(
           "MissingSymbolSupplier.process() encountered an error: ",

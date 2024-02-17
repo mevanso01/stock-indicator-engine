@@ -109,6 +109,10 @@ class SecurityDatastore {
       })
   }
 
+  getTotalCount() {
+    return this._symbolsToSecurities.length;
+  }
+
   getSecurity(symbol: string) {
     if (this._symbolsToSecurities.has(symbol)) {
       return this._symbolsToSecurities.get(symbol);

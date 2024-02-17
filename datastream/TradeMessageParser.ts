@@ -21,7 +21,7 @@ class TradeMessageParser extends Stream.Transform {
     }
 
     // eslint-disable-next-line prefer-const
-    trade = new Trade(matches[1], parseFloat(matches[8]));
+    trade = new Trade(matches[1], parseFloat(matches[8]), Date.now());
 
     this.push(trade);
 

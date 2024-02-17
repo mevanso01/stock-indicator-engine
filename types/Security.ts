@@ -8,6 +8,7 @@ import { getSnapshotBars, getStockSplit } from '../app/Api'
 import { TFObject } from "./TFObject";
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
+import { getMinuteOffsetESTBased } from '../utils/Helper';
 
 class Security {
   symbol: string;
@@ -38,6 +39,8 @@ class Security {
 
   avgVolume = 0;    // Average volume
   UV = 0;           // Unusual volume: 1 day
+  UV1m = 0;         // Unusual volume: 1 min
+  UV5m = 0;         // Unusual volume: 5 min
   UV15m = 0;        // Unusual volume: 15 min
   UV30m = 0;        // Unusual volume: 30 min
   UV1h = 0;         // Unusual volume: 1 hour
@@ -67,6 +70,9 @@ class Security {
   moneyFlowHistory: TFObject<Array<SecurityVolAggItem>> = null;       // Last 10 data points(vw, v) for every timeframe, In descending Order
   volAggHistory: TFObject<Array<SecurityVolAggItem>> = null;          // (vw, v) aggs data for today for every timeframe, In decending Order
   volAggStatus: TFObject<SecurityVolAggStatus> = null;                // status data for vol agg calculation
+  volAvgData: {
+    [minute: number]: TFObject<number>
+  } = null;                                                           // Last 30 days volume average data for each minute of the day for each timeframe window
   splitHistory: Array<any> = null;        // Last 30 day stock split history
 
   constructor(
@@ -113,6 +119,8 @@ class Security {
     this.lowCount = lowCount;
     this.avgVolume = avgVolume;
     this.UV = UV;
+    this.UV1m = 0;
+    this.UV5m = 0;
     this.UV15m = 0;
     this.UV30m = 0;
     this.UV1h = 0;
@@ -132,6 +140,8 @@ class Security {
     this.sic_desc = sic_desc;
     this.list_date = list_date;
     this.VWAP = {
+      '1m': 0,
+      '5m': 0,
       '15m': 0,
       '30m': 0,
       '1h': 0,
@@ -142,6 +152,8 @@ class Security {
       '1mo': 0
     }
     this.VWAP_DIST = {
+      '1m': 0,
+      '5m': 0,
       '15m': 0,
       '30m': 0,
       '1h': 0,
@@ -152,6 +164,8 @@ class Security {
       '1mo': 0
     }
     this.squeeze = {
+      '1m': '-',
+      '5m': '-',
       '15m': '-',
       '30m': '-',
       '1h': '-',
@@ -162,6 +176,8 @@ class Security {
       '1mo': '-'
     };
     this.atr = {
+      '1m': 0,
+      '5m': 0,
       '15m': 0,
       '30m': 0,
       '1h': 0,
@@ -172,6 +188,8 @@ class Security {
       '1mo': 0
     };
     this.trend = {
+      '1m': [],
+      '5m': [],
       '15m': [],
       '30m': [],
       '1h': [],
@@ -182,6 +200,8 @@ class Security {
       '1mo': []
     };
     this.moneyFlowHistory = {
+      '1m': [],                         // values are never filled
+      '5m': [],                         // values are never filled
       '15m': [],
       '30m': [],
       '1h': [],
@@ -192,6 +212,8 @@ class Security {
       '1mo': []
     }
     this.volAggHistory = {
+      '1m': [],
+      '5m': [],
       '15m': [],
       '30m': [],
       '1h': [],
@@ -202,6 +224,8 @@ class Security {
       '1mo': []     // never used
     }
     this.volAggStatus = {
+      '1m': null,
+      '5m': null,
       '15m': null,
       '30m': null,
       '1h': null,
@@ -211,6 +235,7 @@ class Security {
       '1w': null,     // never used
       '1mo': null     // never used
     }
+    this.volAvgData = {};
     this.splitHistory = [];
 
     if (this.exchange == "nasdaq") {
@@ -229,7 +254,8 @@ class Security {
     return false;
   }
 
-  async fetchAggHistoryDetails() {
+  async fetchAggHistoryDetails(params: any = {}) {
+    const { fetchUVol } = params;
     try {
       this.last1MHistory = [];
       this.v6MHistory = [];
@@ -248,33 +274,131 @@ class Security {
         sort: 'desc'
       })
       // console.log("Fetched Agg history data:", this.symbol);
-      if (!Array.isArray(tickers)) {
-        return;
-      }
-
-      const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
-      const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
-      for (const ticker of tickers) {
-        const t = moment(ticker.t);
-        this.v6MHistory.push({
-          v: ticker.v,
-          t: ticker.t
-        })
-        if (t.isAfter(t1Mago)) {
-          this.last1MHistory.push({
-            c: ticker.c,
-            t: ticker.t
-          });
-        }
-        if (t.isAfter(t1Mago)) {
-          this.vw1MHistory.push(ticker.vw)
-        }
-        if (t.isAfter(t1Wago)) {
-          this.vw1WHistory.push(ticker.vw)
+      if (Array.isArray(tickers)) {
+        const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+        const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+        for (const ticker of tickers) {
+          const t = moment(ticker.t);
+          // this.v6MHistory.push({
+          //   v: ticker.v,
+          //   t: ticker.t
+          // })
+          if (t.isAfter(t1Mago)) {
+            this.last1MHistory.push({
+              c: ticker.c,
+              t: ticker.t
+            });
+          }
+          if (t.isAfter(t1Mago)) {
+            this.vw1MHistory.push(ticker.vw)
+          }
+          if (t.isAfter(t1Wago)) {
+            this.vw1WHistory.push(ticker.vw)
+          }
         }
       }
     } catch (e) {
       console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
+    }
+
+    // Prepare base data for UVol calculation
+    if (fetchUVol) {
+      try {
+        // Get last 40 days
+        const from_date = moment().tz('America/New_York').subtract(40, 'days').format('YYYY-MM-DD');    // 40 days before
+        const to_date = moment().tz('America/New_York').format('YYYY-MM-DD');                           // current day
+        const aggs = await getSnapshotBars({
+          symbol: this.symbol,
+          from_date,
+          to_date,
+          interval: 'minute',
+          multipler: 1,
+          sort: 'asc',
+          limit: 50000
+        });
+        const sumVolPerMinute: {
+          [minute: number]: {
+            cnt: number;
+            sum: number;
+          }
+        } = {};
+        const sumVolPerMinuteTimeframe: {
+          [minute: number]: TFObject<{
+            cnt: number;
+            sum: number;
+          }>
+        } = {};
+        for (const agg of aggs) {
+          const {v, t} = agg;
+          const min = getMinuteOffsetESTBased(t);
+          if (!sumVolPerMinute[min]) {
+            sumVolPerMinute[min] = {
+              cnt: 0,
+              sum: 0
+            }
+          }
+          sumVolPerMinute[min].cnt ++;
+          sumVolPerMinute[min].sum += v;
+        }
+        const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+        const tfMinutes = {
+          '1m': 1,
+          '5m': 5,
+          '15m': 15,
+          '30m': 30,
+          '1h': 60,
+          '2h': 120,
+          '4h': 240,
+          '1d': 1440
+        }
+        for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
+          sumVolPerMinuteTimeframe[minuteOffset] = {
+            '1m': { cnt: 0, sum: 0 },
+            '5m': { cnt: 0, sum: 0 },
+            '15m': { cnt: 0, sum: 0 },
+            '30m': { cnt: 0, sum: 0 },
+            '1h': { cnt: 0, sum: 0 },
+            '2h': { cnt: 0, sum: 0 },
+            '4h': { cnt: 0, sum: 0 },
+            '1d': { cnt: 0, sum: 0 },
+            '1w': null,
+            '1mo': null
+          }
+        }
+        for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
+          if (sumVolPerMinute[minuteOffset]) {
+            const { cnt, sum } = sumVolPerMinute[minuteOffset];
+            for (const tf of timeframes) {
+              for (let minute = minuteOffset ; minute < minuteOffset + tfMinutes[tf] && minute < 1200 ; minute ++) {
+                sumVolPerMinuteTimeframe[minute][tf].cnt += cnt;
+                sumVolPerMinuteTimeframe[minute][tf].sum += sum;
+              }
+            }
+          }
+        }
+        for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
+          this.volAvgData[minuteOffset] = {
+            '1m': 0,
+            '5m': 0,
+            '15m': 0,
+            '30m': 0,
+            '1h': 0,
+            '2h': 0,
+            '4h': 0,
+            '1d': 0,
+            '1w': null,
+            '1mo': null
+          }
+          for (const tf of timeframes) {
+            const { cnt, sum } = sumVolPerMinuteTimeframe[minuteOffset][tf];
+            if (cnt) {
+              this.volAvgData[minuteOffset][tf] = Number((sum / cnt).toFixed(4));
+            }
+          }
+        }
+      } catch (e) {
+        console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
+      }
     }
   }
 
@@ -295,7 +419,7 @@ class Security {
   onReceiveTrade(trade: TradePrice) {
     // save price & date
     let shouldeOverride = false;
-    const now = new Date();
+    const now = trade.timestamp;
     if (!Array.isArray(this.lastHistory)) {
       this.lastHistory = [];
     }
@@ -329,8 +453,13 @@ class Security {
   }
 
   onReceiveAgg(agg: Aggregate) {
-    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d'];
+    const timeframesForAM = ['15m', '30m', '1h', '2h', '4h', '1d'];
+    const timeframesForA = ['1m', '5m'];
+    // const timeframes = agg.ev === 'AM' ? timeframesForAM : timeframesForA;
+    const timeframes = [...timeframesForA, ...timeframesForAM];
     const tfMinutes = {
+      '1m': 1,
+      '5m': 5,
       '15m': 15,
       '30m': 30,
       '1h': 60,
@@ -339,7 +468,7 @@ class Security {
       '1d': 960
     }
 
-    let now = new Date();
+    let now = new Date(agg.tickStartTimestamp);
     let mnow = moment(now);
 
     const marketOpen = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
@@ -429,6 +558,8 @@ class Security {
       p60: 0,
       p30: 0,
       p15: 0,
+      p5: 0,
+      p1: 0,
       p1W: 0,
       p1M: 0,
     };
@@ -438,34 +569,53 @@ class Security {
       p60: 0,
       p30: 0,
       p15: 0,
+      p5: 0,
+      p1: 0,
       p1W: 0,
       p1M: 0,
     }
     const now = new Date();
 
-    // For 4h, 2h, 1h, 30m, 15m timeframes
+    // For 4h, 2h, 1h, 30m, 15m, 5m, 1m timeframes
     if (this.lastHistory.length) {
       let prior240LastPrice = this.lastHistory[0].price;
       let prior120LastPrice = this.lastHistory[0].price;
       let prior60LastPrice = this.lastHistory[0].price;
       let prior30LastPrice = this.lastHistory[0].price;
       let prior15LastPrice = this.lastHistory[0].price;
+      let prior5LastPrice = this.lastHistory[0].price;
+      let prior1LastPrice = this.lastHistory[0].price;
+      const prior240timeWindowEnd = moment(now).subtract(240, 'minutes').set('seconds', 60);
+      const prior120timeWindowEnd = moment(now).subtract(120, 'minutes').set('seconds', 60);
+      const prior60timeWindowEnd = moment(now).subtract(60, 'minutes').set('seconds', 60);
+      const prior30timeWindowEnd = moment(now).subtract(30, 'minutes').set('seconds', 60);
+      const prior15timeWindowEnd = moment(now).subtract(15, 'minutes').set('seconds', 60);
+      const prior5timeWindowEnd = moment(now).subtract(5, 'minutes').set('seconds', 60);
+      const prior1timeWindowEnd = moment(now).subtract(1, 'minutes').set('seconds', 60);
+
       for (let i = 1 ; i < this.lastHistory.length ; i ++) {
         const item = this.lastHistory[i];
-        if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
+        const mItemTime = moment(item.time);
+        if (prior240timeWindowEnd.isAfter(mItemTime)) {
           prior240LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 2 * 60 * 60 * 1000) {
+        if (prior120timeWindowEnd.isAfter(mItemTime)) {
           prior120LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 1 * 60 * 60 * 1000) {
+        if (prior60timeWindowEnd.isAfter(mItemTime)) {
           prior60LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 30 * 60 * 1000) {
+        if (prior30timeWindowEnd.isAfter(mItemTime)) {
           prior30LastPrice = item.price;
         }
-        if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
+        if (prior15timeWindowEnd.isAfter(mItemTime)) {
           prior15LastPrice = item.price;
+        }
+        if (prior5timeWindowEnd.isAfter(mItemTime)) {
+          prior5LastPrice = item.price;
+        }
+        if (prior1timeWindowEnd.isAfter(mItemTime)) {
+          prior1LastPrice = item.price;
         }
       }
       res.p240 = (this.lastTradePrice - prior240LastPrice) / prior240LastPrice * 100;
@@ -473,11 +623,15 @@ class Security {
       res.p60 = (this.lastTradePrice - prior60LastPrice) / prior60LastPrice * 100;
       res.p30 = (this.lastTradePrice - prior30LastPrice) / prior30LastPrice * 100;
       res.p15 = (this.lastTradePrice - prior15LastPrice) / prior15LastPrice * 100;
+      res.p5 = (this.lastTradePrice - prior5LastPrice) / prior5LastPrice * 100;
+      res.p1 = (this.lastTradePrice - prior1LastPrice) / prior1LastPrice * 100;
       dollarDist.p240 = this.lastTradePrice - prior240LastPrice;
       dollarDist.p120 = this.lastTradePrice - prior120LastPrice;
       dollarDist.p60 = this.lastTradePrice - prior60LastPrice;
       dollarDist.p30 = this.lastTradePrice - prior30LastPrice;
       dollarDist.p15 = this.lastTradePrice - prior15LastPrice;
+      dollarDist.p5 = this.lastTradePrice - prior5LastPrice;
+      dollarDist.p1 = this.lastTradePrice - prior1LastPrice;
     }
 
     // For 1w, 1mo timeframes
@@ -543,9 +697,13 @@ class Security {
       [this.price_dist, this.dollar_dist],
       [res.p1W, dollarDist.p1W],
       [res.p1M, dollarDist.p1M],
+      [res.p1, dollarDist.p1],
+      [res.p5, dollarDist.p5]
     ];
 
     const tfFieldMap = {
+      '1m': 8,
+      '5m': 9,
       '15m': 0,
       '30m': 1,
       '1h': 2,
@@ -569,22 +727,38 @@ class Security {
     let prior60Last = null;
     let prior30Last = null;
     let prior15Last = null;
-    for (let i = 1 ; i < this.lastHistory.length ; i ++) {
+    let prior5Last = null;
+    let prior1Last = null;
+    const prior240timeWindowEnd = moment(now).subtract(240, 'minutes').set('seconds', 60);
+    const prior120timeWindowEnd = moment(now).subtract(120, 'minutes').set('seconds', 60);
+    const prior60timeWindowEnd = moment(now).subtract(60, 'minutes').set('seconds', 60);
+    const prior30timeWindowEnd = moment(now).subtract(30, 'minutes').set('seconds', 60);
+    const prior15timeWindowEnd = moment(now).subtract(15, 'minutes').set('seconds', 60);
+    const prior5timeWindowEnd = moment(now).subtract(5, 'minutes').set('seconds', 60);
+    const prior1timeWindowEnd = moment(now).subtract(1, 'minutes').set('seconds', 60);
+    for (let i = 0 ; i < this.lastHistory.length ; i ++) {
       const item = this.lastHistory[i];
-      if (now.getTime() - item.time.getTime() >= 4 * 60 * 60 * 1000) {
+      const mItemTime = moment(item.time);
+      if (prior240timeWindowEnd.isAfter(mItemTime)) {
         prior240Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 2 * 60 * 60 * 1000) {
+      if (prior120timeWindowEnd.isAfter(mItemTime)) {
         prior120Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 1 * 60 * 60 * 1000) {
+      if (prior60timeWindowEnd.isAfter(mItemTime)) {
         prior60Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 30 * 60 * 1000) {
+      if (prior30timeWindowEnd.isAfter(mItemTime)) {
         prior30Last = item;
       }
-      if (now.getTime() - item.time.getTime() >= 15 * 60 * 1000) {
+      if (prior15timeWindowEnd.isAfter(mItemTime)) {
         prior15Last = item;
+      }
+      if (prior5timeWindowEnd.isAfter(mItemTime)) {
+        prior5Last = item;
+      }
+      if (prior1timeWindowEnd.isAfter(mItemTime)) {
+        prior1Last = item;
       }
     }
     const momentum = this.highCount - this.lowCount;
@@ -608,17 +782,21 @@ class Security {
     }
 
     const totData = {
-      m240: prior240Last ? prior240Last.highCount - prior240Last.lowCount : momentum,
-      m120: prior120Last ? prior120Last.highCount - prior120Last.lowCount : momentum,
-      m60: prior60Last ? prior60Last.highCount - prior60Last.lowCount : momentum,
-      m30: prior30Last ? prior30Last.highCount - prior30Last.lowCount : momentum,
-      m15: prior15Last ? prior15Last.highCount - prior15Last.lowCount : momentum,
+      m240: prior240Last ? prior240Last.highCount - prior240Last.lowCount : 0,
+      m120: prior120Last ? prior120Last.highCount - prior120Last.lowCount : 0,
+      m60: prior60Last ? prior60Last.highCount - prior60Last.lowCount : 0,
+      m30: prior30Last ? prior30Last.highCount - prior30Last.lowCount : 0,
+      m15: prior15Last ? prior15Last.highCount - prior15Last.lowCount : 0,
+      m5: prior5Last ? prior5Last.highCount - prior5Last.lowCount : 0,
+      m1: prior1Last ? prior1Last.highCount - prior1Last.lowCount : 0,
       m: momentum,
       m1m,
       m1w
     };
 
     const tfFieldMap = {
+      '1m': 'm1',
+      '5m': 'm5',
       '15m': 'm15',
       '30m': 'm30',
       '1h': 'm60',
@@ -641,6 +819,8 @@ class Security {
   getUVolList(timeframe = null) {
     const totData = {
       u: parseFloat((this.UV || 0).toFixed(2)),
+      u1m: parseFloat((this.UV1m || 0).toFixed(2)),
+      u5m: parseFloat((this.UV5m || 0).toFixed(2)),
       u15m: parseFloat((this.UV15m || 0).toFixed(2)),
       u30m: parseFloat((this.UV30m || 0).toFixed(2)),
       u1h: parseFloat((this.UV1h || 0).toFixed(2)),
@@ -651,6 +831,8 @@ class Security {
     }
 
     const tfFieldMap = {
+      '1m': 'u1m',
+      '5m': 'u5m',
       '15m': 'u15m',
       '30m': 'u30m',
       '1h': 'u1h',
@@ -677,10 +859,14 @@ class Security {
       vw1M.push(this.VWAP["1d"])
       vw1W.push(this.VWAP["1d"])
     }
-    const vw1MAvg = vw1M.length > 0 ? vw1M.reduce((total, num) => total + num, 0) / vw1M.length : 0;
+    const vw1MOAvg = vw1M.length > 0 ? vw1M.reduce((total, num) => total + num, 0) / vw1M.length : 0;
     const vw1WAvg = vw1W.length > 0 ? vw1W.reduce((total, num) => total + num, 0) / vw1W.length : 0;
+    const vw1MAvg = this.volAggHistory['1m'].length ? this.volAggHistory['1m'][0].vw : 0;
+    const vw5MAvg = this.volAggHistory['5m'].length ? this.volAggHistory['5m'][0].vw : 0;
 
     const totData = {
+      vw1m: parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)),
+      vw5m: parseFloat((vw5MAvg ? (this.lastTradePrice - vw5MAvg) / vw5MAvg * 100 : 0).toFixed(2)),
       vw15m: parseFloat((this.VWAP_DIST["15m"] || 0).toFixed(2)),
       vw30m: parseFloat((this.VWAP_DIST["30m"] || 0).toFixed(2)),
       vw1h: parseFloat((this.VWAP_DIST["1h"] || 0).toFixed(2)),
@@ -688,10 +874,12 @@ class Security {
       vw4h: parseFloat((this.VWAP_DIST["4h"] || 0).toFixed(2)),
       vw: parseFloat((this.VWAP_DIST["1d"] || 0).toFixed(2)),
       vw1W: parseFloat((vw1WAvg ? (this.lastTradePrice - vw1WAvg) / vw1WAvg * 100 : 0).toFixed(2)),
-      vw1M: parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)),
+      vw1M: parseFloat((vw1MOAvg ? (this.lastTradePrice - vw1MOAvg) / vw1MOAvg * 100 : 0).toFixed(2)),
     }
 
     const tfFieldMap = {
+      '1m': 'vw1m',
+      '5m': 'vw5m',
       '15m': 'vw15m',
       '30m': 'vw30m',
       '1h': 'vw1h',
@@ -713,9 +901,10 @@ class Security {
 
   getSqueeze(timeframe = null) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
-      res.push(this.squeeze[tf]);
+      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
+      res.push(this.squeeze[tfTransformed]);
     }
     if (timeframe) {
       return res[0];
@@ -725,9 +914,10 @@ class Security {
 
   getATR(timeframe = null) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
-      res.push(this.getATRForTimeframe(tf))
+      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
+      res.push(this.getATRForTimeframe(tfTransformed))
     }
     if (timeframe) {
       return res[0];
@@ -755,9 +945,10 @@ class Security {
 
   getTrend(timeframe = null) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
-      res.push(this.trend[tf]);
+      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
+      res.push(this.trend[tfTransformed]);
     }
     if (timeframe) {
       return res[0];
@@ -767,7 +958,7 @@ class Security {
 
   getMoneyFlow(timeframe = null, realVol = false) {
     const res = [];
-    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
       let item = [];
@@ -821,7 +1012,7 @@ class Security {
 
   getMoneyFlowExtraData(realVol = false) {
     const res = {};
-    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
       try {
@@ -865,8 +1056,10 @@ class Security {
   }
 
   getMoneyFlowHistoryData(tf): Array<SecurityVolAggItem> {
-    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
     const tfMinutes = {
+      '1m': 1,
+      '5m': 5,
       '15m': 15,
       '30m': 30,
       '1h': 60,

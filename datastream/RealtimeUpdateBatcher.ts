@@ -2,6 +2,7 @@ import * as Stream from 'stream';
 import SecurityDatastore = require('../app/SecurityDatastore');
 import TradePrice = require('../types/TradePrice');
 import Trade = require('../types/Trade');
+import Aggregate = require('../types/Aggregate');
 import { RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
 
 class RealtimeUpdateBatcher extends Stream.Transform {
@@ -36,6 +37,10 @@ class RealtimeUpdateBatcher extends Stream.Transform {
     } else if (chunk instanceof Trade) {
       const updateItem = this.getUpdateItem(chunk.symbol);
       updateItem.momentum = []         // This means to populate momentum for this symbol in the buffer
+    } else if (chunk instanceof Aggregate) {
+      const updateItem = this.getUpdateItem(chunk.symbol);
+      updateItem.volume = [];
+      updateItem.moneyflow = [];
     }
 
     callback();
@@ -69,8 +74,16 @@ class RealtimeUpdateBatcher extends Stream.Transform {
             momentum['m240'],
             momentum['m'],
             momentum['m1w'],
-            momentum['m1m']
+            momentum['m1m'],
+            momentum['m1'],
+            momentum['m5']
           ]
+        }
+        if (updateItem.volume) {
+          updateItem.volume = security.getMoneyFlow(null, true);
+        }
+        if (updateItem.moneyflow) {
+          updateItem.moneyflow = security.getMoneyFlow(null);
         }
       } else {
         updateItem.momentum = null;

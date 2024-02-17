@@ -5,11 +5,13 @@ import Security = require("../types/Security");
 
 class AggFilter extends Stream.Transform {
   securityDatastore: SecurityDatastore;
+  rtStream: Stream.Transform;
   lastSaved = 0
 
-  constructor(securityDatastore: SecurityDatastore) {
+  constructor(securityDatastore: SecurityDatastore, rtStream: Stream.Transform) {
     super({ objectMode: true });
     this.securityDatastore = securityDatastore;
+    this.rtStream = rtStream;
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
@@ -60,10 +62,13 @@ class AggFilter extends Stream.Transform {
 
       this.securityDatastore.setSecurity(security);
       // this.push(agg)
+
+      this.rtStream.push(agg);
     } catch (e) {
       console.error('Failed to save new agg:', agg, e)
     }
     done()
   }
 }
+
 export = AggFilter;

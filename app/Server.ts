@@ -111,6 +111,10 @@ class Server {
   streamBackup: Array<any> = [];
   streamBkResetDate: Date;
 
+  hasChangesForTodayDiscoveryBackup = false;
+  hasChangesForCDNDiscoveryBackup = false;
+  hasChangesForMonthlyDiscoveryBackup = false;
+
   constructor(io: socketio.Server, app: any) {
     console.log('Server started ********************************');
     console.log('Number of Cores:', os.cpus().length)
@@ -160,6 +164,7 @@ class Server {
         delete item['lastHistory'];
         delete item['volAggHistory'];
         delete item['volAggStatus'];
+        delete item['volAvgData'];
         delete item['last1MHistory'];
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
@@ -181,6 +186,7 @@ class Server {
         delete item['lastHistory'];
         delete item['volAggHistory'];
         delete item['volAggStatus'];
+        delete item['volAvgData'];
         delete item['last1MHistory'];
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
@@ -250,8 +256,15 @@ class Server {
     });
 
     this.app.get('/api/stats/:symbol', (req, res) => {
-      console.info('GET symbol stats:', req.params.symbol)
+      // console.info('GET stats symbol:', req.params.symbol)
       res.send(this.securityDatastore.getSecurity(req.params.symbol))
+    });
+
+    this.app.get('/api/stats/symbol/cnt', (req, res) => {
+      // console.info('GET stats symbol count:', req.params.symbol)
+      res.send({
+        total: this.securityDatastore.getTotalCount()
+      });
     });
 
     this.app.get('/api/real-volume/:symbol', (req, res) => {
@@ -291,8 +304,7 @@ class Server {
     this.app.post('/api/test_trade', (req, res) => {
       console.info('Test Create Trade:', req.body)
       const tradeSignal = req.body
-      tradeSignal.t = Date.now()
-      this.receiveTradeMessage(new Trade(tradeSignal.sym, tradeSignal.p))
+      this.receiveTradeMessage(new Trade(tradeSignal.sym, tradeSignal.p, Date.now()))
       res.send('OK')
     });
 
@@ -344,7 +356,7 @@ class Server {
         stock.priorDayLast = 9
         this.securityDatastore.setSecurity(stock)
       }
-      this.receiveTradeMessage(new Trade('TEST', stock.lastTradePrice + 0.2));
+      this.receiveTradeMessage(new Trade('TEST', stock.lastTradePrice + 0.2, Date.now()));
       res.send(status)
     });
 
@@ -420,6 +432,27 @@ class Server {
       })
     })
 
+    this.app.post('/api/discovery/update/daily-backup', async (req, res) => {
+      await this.backupTodayDiscovery();
+      res.send({
+        success: true
+      })
+    })
+
+    this.app.post('/api/discovery/update/cdn-backup', async (req, res) => {
+      await this.backupCDNDiscovery();
+      res.send({
+        success: true
+      })
+    })
+
+    this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
+      await this.backupMonthlyDiscovery();
+      res.send({
+        success: true
+      })
+    })
+
     this.snapShotFetcher = new SnapShotFetcher(this.securityDatastore);
     this.squeezeRecorder = new SqueezeRecorder(this.securityDatastore, this.snapShotFetcher);
     this.superTrendRecorder = new SuperTrendRecorder(this.securityDatastore, this.snapShotFetcher);
@@ -433,7 +466,7 @@ class Server {
     this.yearHighLowFetcher = new YearHighLowFetcher(this.securityDatastore);
     this.closePriceFetcher = new ClosePriceFetcher(this.securityDatastore);
     this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
-    this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
+    // this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
 
 
     // Discovery Realtime update handling
@@ -462,7 +495,7 @@ class Server {
       .pipe(new YearHighLowRecorder(this.securityDatastore))
 
     // Process Aggregate Event from Polygon
-    this.aggFilter = new AggFilter(this.securityDatastore)
+    this.aggFilter = new AggFilter(this.securityDatastore, this.rtStream)
     this.agStream = new Stream.Transform({ objectMode: true });
     this.agStream
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
@@ -475,7 +508,7 @@ class Server {
       .pipe(this.priceFilter)
 
 
-    this.UV.init();
+    // this.UV.init();
     this.squeezeRecorder.init();
     this.moneyFlowRecorder.init();
     this.superTrendRecorder.init();
@@ -537,7 +570,7 @@ class Server {
     await this.yearHighLowFetcher.fetchAll()
     await this.closePriceFetcher.fetchAll()
     await this.newsFetcher.fetchAll()
-    await this.UV.allWeekMonthly();
+    // await this.UV.allWeekMonthly();
 
     await this.snapShotFetcher.fetchAll();
     this.snapShotFetcher.schedule();
@@ -553,12 +586,14 @@ class Server {
 
   /** */
   listenAgg() {
-    this.polygonClient.on('AM', agg => {
+    const eventHandler = agg => {
       // console.info('New Aggregate:', agg)
       if (this.marketOpen) { // receive only market open
         this.receiveAggregate(Aggregate.create(agg))
       }
-    })
+    }; 
+    // this.polygonClient.on('AM', eventHandler)
+    this.polygonClient.on('A', eventHandler)
   }
 
   listenTrade() {
@@ -571,7 +606,7 @@ class Server {
       uniqTrades
         .filter(json => json.p > 0)
         .forEach(json => {
-          const trade = new Trade(json.sym, json.p)
+          const trade = new Trade(json.sym, json.p, json.t)
           trade.price = Math.round(trade.price * 100) / 100
           this.receiveTradeMessage(trade);
         });
@@ -627,7 +662,7 @@ class Server {
       trade.sector = security.sector
     }
     if (security) {
-      const tradePrice = new TradePrice(trade.symbol, trade.price, null)
+      const tradePrice = new TradePrice(trade.symbol, trade.price, null, trade.timestamp.getTime())
       this.priceStream.push(tradePrice)
       this.rtStream.push(tradePrice)
     }
@@ -681,7 +716,7 @@ class Server {
         ll: (security.latestLow || {}).price || 0,          // latest low price
         pl: security.priorDayLast,                          // prior day last
         ...security.getMomentumList(this.securityDatastore, timeframe),
-        ...security.getUVolList(timeframe),
+        // ...security.getUVolList(timeframe),
         ...security.getVWapList(timeframe),
         e: security.sector,
         f: this.securityDatastore.getFloat(security.symbol),
@@ -788,74 +823,81 @@ class Server {
   }
 
   scheduleTodayDiscoveryBackup() {
-    const folder = DISCOVERY_FOLDER || 'discovery';
-    const delay = DISCOVERY_DELAY;
-
     // Are there data changes after last save?
-    let hasChanges = false;
+    this.hasChangesForTodayDiscoveryBackup = false;
+  }
 
-    setInterval(async () => {
-      if (!this.marketOpen && !hasChanges) {
-        return;
-      }
+  async backupTodayDiscovery() {
+    const folder = DISCOVERY_FOLDER || 'discovery';
 
-      hasChanges = this.marketOpen;
+    if (!this.marketOpen && !this.hasChangesForTodayDiscoveryBackup) {
+      return;
+    }
 
-      try {
-        const data = await this.getDiscoveryData();
+    this.hasChangesForTodayDiscoveryBackup = this.marketOpen;
 
-        const s3obj_key = `${folder}/discovery-${moment().tz('America/New_York').format("YYYY-MM-DD")}.json`;
+    try {
+      // console.log('DISCOVERY S3 UPDATE:', 'started', new Date());
+      const data = await this.getDiscoveryData();
 
-        const putCommand = new PutObjectCommand({
-          Bucket: "52highandlows",
-          Key: s3obj_key,
-          Body: JSON.stringify(data),
-          ContentType: "application/json"
-        })
-        await s3.send(putCommand);
-      } catch (err) {
-        console.log(err)
-      }
-    }, delay);
+      // console.log('DISCOVERY S3 UPDATE:', 'data prepared', new Date());
+
+      const s3obj_key = `${folder}/discovery-${moment().tz('America/New_York').format("YYYY-MM-DD")}.json`;
+
+      const putCommand = new PutObjectCommand({
+        Bucket: "52highandlows",
+        Key: s3obj_key,
+        Body: JSON.stringify(data),
+        ContentType: "application/json"
+      })
+      await s3.send(putCommand);
+      // console.log('DISCOVERY S3 UPDATE:', 'done', new Date());
+    } catch (err) {
+      console.log(err)
+    }
   }
 
   scheduleCDNUpdate() {
+    // Are there data changes after last save?
+    this.hasChangesForCDNDiscoveryBackup = false;
+  }
+
+  async backupCDNDiscovery() {
     const cdn_path = DISCOVERY_CDN_PATH;
     const cdn_distribution_id = CDN_DISTRIBUTION_ID;
 
     if (cdn_path && cdn_distribution_id) {
-      const delay = DISCOVERY_CDN_DELAY
+      if (!this.marketOpen && !this.hasChangesForCDNDiscoveryBackup) {
+        return;
+      }
 
-      // Are there data changes after last save?
-      let hasChanges = false;
+      this.hasChangesForCDNDiscoveryBackup = this.marketOpen;
 
-      setInterval(async () => {
-        if (!this.marketOpen && !hasChanges) {
-          return;
+      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+
+      // console.log('DISCOVERY CDN UPDATE:', 'started', new Date());
+      return Promise.all(timeframes.map(async (tf) => {
+        try {
+          // console.log('DISCOVERY CDN UPDATE:', tf, 'started', new Date());
+          const data = await this.getDiscoveryData(tf);
+
+          // console.log('DISCOVERY CDN UPDATE:', tf, 'data prepared', new Date());
+
+          const cdn_s3obj_key = `${cdn_path}/discovery-${tf}.json`;
+          const putCommand = new PutObjectCommand({
+            Bucket: "momo-cdn-data",
+            Key: cdn_s3obj_key,
+            Body: JSON.stringify(data),
+            ContentType: "application/json"
+          })
+
+          await s3.send(putCommand);
+          // console.log('DISCOVERY CDN UPDATE:', tf, 'done', new Date());
+        } catch (e) {
+          console.log('Error CDN Discovery S3 update', tf, e);
         }
-
-        hasChanges = this.marketOpen;
-
-        const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
-
-        Promise.all(timeframes.map(async (tf) => {
-          try {
-            const data = await this.getDiscoveryData(tf);
-
-            const cdn_s3obj_key = `${cdn_path}/discovery-${tf}.json`;
-            const putCommand = new PutObjectCommand({
-              Bucket: "momo-cdn-data",
-              Key: cdn_s3obj_key,
-              Body: JSON.stringify(data),
-              ContentType: "application/json"
-            })
-
-            await s3.send(putCommand);
-            // console.log('>>>>>>>>>>>>>', tf, 'CDN Discovery S3 updated');
-          } catch (e) {
-            console.log('Error CDN Discovery S3 update', tf, e);
-          }
-        })).then(async () => {
+      })).then(async () => {
+        if (config.get('cdnInvalidation')) {
           const params = {
             DistributionId: cdn_distribution_id, /* required */
             InvalidationBatch: { /* required */
@@ -872,42 +914,42 @@ class Server {
           try {
             const invalidationCommand = new CreateInvalidationCommand(params);
             await cloudfront.send(invalidationCommand);
+            // console.log('DISCOVERY CDN UPDATE:', 'CDN invalidated', new Date());
+
             // console.log('>>>>>>>>>>>>>', 'CDN Invalidated')
           } catch (err1) {
             console.log('Error CDN Invalidation', err1);
           }
-        })
-      }, delay);
+        }
+      })
     }
   }
 
   scheduleMonthlyDiscoveryBackup() {
-    const delay = DISCOVERY_DELAY;
-
     // Are there data changes after last save?
-    let hasChanges = false;
+    this.hasChangesForMonthlyDiscoveryBackup = false;
+  }
 
-    setInterval(() => {
-      if (!this.marketOpen && !hasChanges) {
-        return;
-      }
+  async backupMonthlyDiscovery() {
+    if (!this.marketOpen && !this.hasChangesForMonthlyDiscoveryBackup) {
+      return;
+    }
 
-      hasChanges = this.marketOpen;
+    this.hasChangesForMonthlyDiscoveryBackup = this.marketOpen;
 
-      for (const sset of this.securityDatastore._monthlyBaseData) {
-        const putCommand = new PutObjectCommand({
-          Bucket: "52highandlows",
-          Key: sset.s3Key,
-          Body: JSON.stringify(Array.from(sset.data.values())),
-          ContentType: "application/json"
+    for (const sset of this.securityDatastore._monthlyBaseData) {
+      const putCommand = new PutObjectCommand({
+        Bucket: "52highandlows",
+        Key: sset.s3Key,
+        Body: JSON.stringify(Array.from(sset.data.values())),
+        ContentType: "application/json"
+      })
+      return s3.send(putCommand)
+        .then()
+        .catch(err => {
+          console.log(err);
         })
-        s3.send(putCommand)
-          .then()
-          .catch(err => {
-            console.log(err);
-          })
-      }
-    }, 3 * 60 * 1000);
+    }
   }
 
   async backupDiscoveryData() {
