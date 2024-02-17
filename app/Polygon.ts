@@ -39,7 +39,7 @@ export default class Polygon extends EventEmitter {
 			this.socket.emit('auth', SHARED_DATA_SOURCE_SECRET)
 			setTimeout(() => {
 				this.socket.emit('subscribe', 'T');
-				this.socket.emit('subscribe', 'AM');
+				// this.socket.emit('subscribe', 'AM');
 				this.socket.emit('subscribe', 'A');
 			}, 3000);
 		})
