@@ -56,10 +56,10 @@ class MissingSymbolSupplier extends Stream.Transform {
   async process(symbol: string) {
     let security: Security = this.securityDatastore.getSecurity(symbol);
     if (!security) {
-      console.log(
-        "MissingSymbolSupplier.process triggered:",
-        symbol
-      );
+      // console.log(
+      //   "MissingSymbolSupplier.process triggered:",
+      //   symbol
+      // );
       try {
         security = new Security(symbol);
         this.securityDatastore.setSecurity(security);
