@@ -820,7 +820,7 @@ class Security {
     const prior15timeWindowEnd = moment(now).subtract(15, 'minutes').set('seconds', 60);
     const prior5timeWindowEnd = moment(now).subtract(5, 'minutes').set('seconds', 60);
     const prior1timeWindowEnd = moment(now).subtract(1, 'minutes').set('seconds', 60);
-    for (let i = 1 ; i < this.lastHistory.length ; i ++) {
+    for (let i = 0 ; i < this.lastHistory.length ; i ++) {
       const item = this.lastHistory[i];
       const mItemTime = moment(item.time);
       if (prior240timeWindowEnd.isAfter(mItemTime)) {
@@ -866,13 +866,13 @@ class Security {
     }
 
     const totData = {
-      m240: prior240Last ? prior240Last.highCount - prior240Last.lowCount : momentum,
-      m120: prior120Last ? prior120Last.highCount - prior120Last.lowCount : momentum,
-      m60: prior60Last ? prior60Last.highCount - prior60Last.lowCount : momentum,
-      m30: prior30Last ? prior30Last.highCount - prior30Last.lowCount : momentum,
-      m15: prior15Last ? prior15Last.highCount - prior15Last.lowCount : momentum,
-      m5: prior5Last ? prior5Last.highCount - prior5Last.lowCount : momentum,
-      m1: prior1Last ? prior1Last.highCount - prior1Last.lowCount : momentum,
+      m240: prior240Last ? prior240Last.highCount - prior240Last.lowCount : 0,
+      m120: prior120Last ? prior120Last.highCount - prior120Last.lowCount : 0,
+      m60: prior60Last ? prior60Last.highCount - prior60Last.lowCount : 0,
+      m30: prior30Last ? prior30Last.highCount - prior30Last.lowCount : 0,
+      m15: prior15Last ? prior15Last.highCount - prior15Last.lowCount : 0,
+      m5: prior5Last ? prior5Last.highCount - prior5Last.lowCount : 0,
+      m1: prior1Last ? prior1Last.highCount - prior1Last.lowCount : 0,
       m: momentum,
       m1m,
       m1w
