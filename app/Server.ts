@@ -745,7 +745,7 @@ class Server {
     try {
       const listCommand = new ListObjectsV2Command({
         Bucket: '52highandlows',
-        Prefix: folder + '/' + 'discovery'
+        Prefix: folder + '/' + 'discovery-2'
       })
       const data = await s3.send(listCommand);
       if (data.Contents.length === 0) {
@@ -992,7 +992,7 @@ class Server {
     try {
       const listCommand = new ListObjectsV2Command({
         Bucket: '52highandlows',
-        Prefix: folder + '/' + 'discovery'
+        Prefix: folder + '/' + 'discovery-2'
       })
       const data = await s3.send(listCommand);
 
