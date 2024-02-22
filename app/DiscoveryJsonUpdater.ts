@@ -61,7 +61,7 @@ class DiscoveryJsonUpdater {
       await s3.send(putCommand);
       console.log('DISCOVERY S3 UPDATE:', 'done', new Date());
     } catch (err) {
-      console.log(err)
+      console.log('DISCOVERY S3 UPDATE:', err)
     }
   }
 
