@@ -4,14 +4,11 @@ import {
   CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
-  ListObjectsV2Command,
-  PutObjectCommand
+  ListObjectsV2Command
 } from '@aws-sdk/client-s3';
-import {
-  CloudFront,
-  CreateInvalidationCommand
-} from '@aws-sdk/client-cloudfront';
-import os = require('os')
+import os = require('os');
+import path = require('path');
+import { ChildProcess, fork } from 'child_process';
 import moment = require('moment-timezone');
 import socketio = require('socket.io');
 import Stream = require('stream');
@@ -38,6 +35,7 @@ import Aggregate = require('../types/Aggregate');
 import UV = require('../types/UV');
 import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
+import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
 
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
@@ -58,24 +56,10 @@ import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
 import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
 
 const s3          = new S3({ region: 'us-east-1' });
-const cloudfront  = new CloudFront({ region: 'us-east-1' });
 
 const TEST_SYMBOLS        = process.env.TEST_SYMBOLS;
 const DISCOVERY_FOLDER    = process.env.DISCOVERY_FOLDER;
-const DISCOVERY_CDN_PATH  = process.env.DISCOVERY_CDN_PATH;
-const CDN_DISTRIBUTION_ID = process.env.CDN_DISTRIBUTION_ID;
-let DISCOVERY_DELAY = Number(process.env.DISCOVERY_DELAY);
-if (DISCOVERY_DELAY && !isNaN(DISCOVERY_DELAY) && DISCOVERY_DELAY > 0) {
-  DISCOVERY_DELAY = DISCOVERY_DELAY * 1000;
-} else {
-  DISCOVERY_DELAY = 3 * 60 * 1000;  // 3 min
-}
-let DISCOVERY_CDN_DELAY = Number(process.env.DISCOVERY_CDN_DELAY);
-if (DISCOVERY_CDN_DELAY && !isNaN(DISCOVERY_CDN_DELAY) && DISCOVERY_CDN_DELAY > 0) {
-  DISCOVERY_CDN_DELAY = DISCOVERY_CDN_DELAY * 1000;
-} else {
-  DISCOVERY_CDN_DELAY = 3 * 60 * 1000;  // 3 min
-}
+
 
 class Server {
   securityDatastore: SecurityDatastore;
@@ -111,8 +95,8 @@ class Server {
   streamBackup: Array<any> = [];
   streamBkResetDate: Date;
 
-  hasChangesForTodayDiscoveryBackup = false;
-  hasChangesForCDNDiscoveryBackup = false;
+  discoveryJsonUpdateProcess: ChildProcess = null;
+  hasChangesForDiscoveryJsonUpdate = false;
   hasChangesForMonthlyDiscoveryBackup = false;
 
   constructor(io: socketio.Server, app: any) {
@@ -432,15 +416,8 @@ class Server {
       })
     })
 
-    this.app.post('/api/discovery/update/daily-backup', async (req, res) => {
-      await this.backupTodayDiscovery();
-      res.send({
-        success: true
-      })
-    })
-
-    this.app.post('/api/discovery/update/cdn-backup', async (req, res) => {
-      await this.backupCDNDiscovery();
+    this.app.post('/api/discovery/update/backup-all', async (req, res) => {
+      await this.backupDiscoveryJson();
       res.send({
         success: true
       })
@@ -812,8 +789,8 @@ class Server {
   }
 
   scheduleDiscoveryBackup() {
-    this.scheduleTodayDiscoveryBackup();
-    this.scheduleCDNUpdate();
+    this.initDiscoveryJsonUpdateProcess();
+    this.scheduleDiscoveryJsonUpdate();
     this.scheduleMonthlyDiscoveryBackup();
 
     // Clean old disovery files every 24 hours
@@ -822,106 +799,41 @@ class Server {
     // }, 24 * 60 * 60 * 1000);
   }
 
-  scheduleTodayDiscoveryBackup() {
-    // Are there data changes after last save?
-    this.hasChangesForTodayDiscoveryBackup = false;
+  initDiscoveryJsonUpdateProcess() {
+    const forkProcess = () => {
+      this.discoveryJsonUpdateProcess = fork(path.resolve(__dirname, 'DiscoveryJsonUpdater.js'));
+
+      this.discoveryJsonUpdateProcess.on('exit', () => {
+        this.discoveryJsonUpdateProcess = null;
+        forkProcess();
+      });
+    }
+
+    forkProcess();
   }
 
-  async backupTodayDiscovery() {
-    const folder = DISCOVERY_FOLDER || 'discovery';
+  scheduleDiscoveryJsonUpdate() {
+    this.hasChangesForDiscoveryJsonUpdate = false;
+  }
 
-    if (!this.marketOpen && !this.hasChangesForTodayDiscoveryBackup) {
+  async backupDiscoveryJson() {
+    if (!this.marketOpen && !this.hasChangesForDiscoveryJsonUpdate) {
       return;
     }
 
-    this.hasChangesForTodayDiscoveryBackup = this.marketOpen;
+    this.hasChangesForDiscoveryJsonUpdate = this.marketOpen;
 
     try {
-      // console.log('DISCOVERY S3 UPDATE:', 'started', new Date());
       const data = await this.getDiscoveryData();
-
-      // console.log('DISCOVERY S3 UPDATE:', 'data prepared', new Date());
-
-      const s3obj_key = `${folder}/discovery-${moment().tz('America/New_York').format("YYYY-MM-DD")}.json`;
-
-      const putCommand = new PutObjectCommand({
-        Bucket: "52highandlows",
-        Key: s3obj_key,
-        Body: JSON.stringify(data),
-        ContentType: "application/json"
-      })
-      await s3.send(putCommand);
-      // console.log('DISCOVERY S3 UPDATE:', 'done', new Date());
-    } catch (err) {
-      console.log(err)
-    }
-  }
-
-  scheduleCDNUpdate() {
-    // Are there data changes after last save?
-    this.hasChangesForCDNDiscoveryBackup = false;
-  }
-
-  async backupCDNDiscovery() {
-    const cdn_path = DISCOVERY_CDN_PATH;
-    const cdn_distribution_id = CDN_DISTRIBUTION_ID;
-
-    if (cdn_path && cdn_distribution_id) {
-      if (!this.marketOpen && !this.hasChangesForCDNDiscoveryBackup) {
-        return;
+      const command: DiscoveryJsonUpdateCommand = {
+        data,
+        dailyS3: true,
+        dailyCdn: true,
+        dailyCdnInvalidation: config.get('cdnInvalidation')
       }
-
-      this.hasChangesForCDNDiscoveryBackup = this.marketOpen;
-
-      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
-
-      // console.log('DISCOVERY CDN UPDATE:', 'started', new Date());
-      return Promise.all(timeframes.map(async (tf) => {
-        try {
-          // console.log('DISCOVERY CDN UPDATE:', tf, 'started', new Date());
-          const data = await this.getDiscoveryData(tf);
-
-          // console.log('DISCOVERY CDN UPDATE:', tf, 'data prepared', new Date());
-
-          const cdn_s3obj_key = `${cdn_path}/discovery-${tf}.json`;
-          const putCommand = new PutObjectCommand({
-            Bucket: "momo-cdn-data",
-            Key: cdn_s3obj_key,
-            Body: JSON.stringify(data),
-            ContentType: "application/json"
-          })
-
-          await s3.send(putCommand);
-          // console.log('DISCOVERY CDN UPDATE:', tf, 'done', new Date());
-        } catch (e) {
-          console.log('Error CDN Discovery S3 update', tf, e);
-        }
-      })).then(async () => {
-        if (config.get('cdnInvalidation')) {
-          const params = {
-            DistributionId: cdn_distribution_id, /* required */
-            InvalidationBatch: { /* required */
-              CallerReference: `${(new Date()).getTime()}`, /* required */
-              Paths: { /* required */
-                Quantity: 1, /* required */
-                Items: [
-                  `/${cdn_path}/*`,
-                  /* more items */
-                ]
-              }
-            }
-          };
-          try {
-            const invalidationCommand = new CreateInvalidationCommand(params);
-            await cloudfront.send(invalidationCommand);
-            // console.log('DISCOVERY CDN UPDATE:', 'CDN invalidated', new Date());
-
-            // console.log('>>>>>>>>>>>>>', 'CDN Invalidated')
-          } catch (err1) {
-            console.log('Error CDN Invalidation', err1);
-          }
-        }
-      })
+      this.discoveryJsonUpdateProcess.send(command);
+    } catch (err) {
+      console.log('Error backupDiscoveryJson', err);
     }
   }
 
@@ -938,17 +850,12 @@ class Server {
     this.hasChangesForMonthlyDiscoveryBackup = this.marketOpen;
 
     for (const sset of this.securityDatastore._monthlyBaseData) {
-      const putCommand = new PutObjectCommand({
-        Bucket: "52highandlows",
-        Key: sset.s3Key,
-        Body: JSON.stringify(Array.from(sset.data.values())),
-        ContentType: "application/json"
-      })
-      return s3.send(putCommand)
-        .then()
-        .catch(err => {
-          console.log(err);
-        })
+      const command: DiscoveryJsonUpdateCommand = {
+        data: Array.from(sset.data.values()),
+        monthlyS3: true,
+        monthlyS3Key: sset.s3Key
+      }
+      this.discoveryJsonUpdateProcess.send(command);
     }
   }
 
