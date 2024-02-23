@@ -1,22 +1,20 @@
+import { EventEmitter } from "stream";
 import moment = require("moment-timezone");
 // const dfd = require("danfojs-node")
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const z = require("zebras")
 
-import SecurityDatastore = require("./SecurityDatastore");
-import SnapShotFetcher = require("./SnapShotFetcher");
 import ZebraExtended = require("../utils/ZebraExtended");
 import { checkInvokeCountForTimeframe } from '../utils/Helper';
+import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
+
 
 const ze = new ZebraExtended();
 
-class SqueezeRecorder {
-  _securityDatastore: SecurityDatastore;
-  _snapShotFetcher: SnapShotFetcher;
+class SqueezeRecorder extends EventEmitter implements SnapshotFetchSubscriber {
 
-  constructor(securityDatastore: SecurityDatastore, snapShotFetcher: SnapShotFetcher) {
-    this._securityDatastore = securityDatastore;
-    this._snapShotFetcher = snapShotFetcher;
+  constructor() {
+    super();
   }
 
   // async fetchOne(symbol) {
@@ -222,13 +220,8 @@ class SqueezeRecorder {
   //   this._securityDatastore.setSecurity(security);
   // }
 
-  async fetchOneZ(symbol, tickerBaseData, timeframe, aggs, invokeCnt) {
+  async fetchOneZ(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
     if (!checkInvokeCountForTimeframe(timeframe.val, invokeCnt)) {
-      return;
-    }
-
-    const security = this._securityDatastore.getSecurity(symbol);
-    if (!security) {
       return;
     }
 
@@ -400,13 +393,20 @@ class SqueezeRecorder {
 
     // console.log(`squeeze ${symbol} ${timeframe['val']}`, squeeze, atr);
 
-    security.squeeze[timeframe['val']] = squeeze;
-    security.atr[timeframe['val']] = atr;
-    this._securityDatastore.setSecurity(security);
+    const event: SnapshotDataProcessResult = {
+      type: 'squeeze',
+      timeframe: timeframe.val,
+      data: {
+        symbol,
+        squeeze,
+        atr
+      }
+    }
+    this.emit(SnapshotFetchEvent.ProcessCompleteEvent, event);
   }
 
-  init() {
-    this._snapShotFetcher.subscribe(this.fetchOneZ.bind(this));
+  onFetchComplete(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
+    this.fetchOneZ(symbol, tickerBaseData, timeframe, aggs, invokeCnt);
   }
 }
 

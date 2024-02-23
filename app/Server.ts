@@ -21,10 +21,6 @@ import SymbolFetcher = require('./SymbolFetcher');
 import SiccodeFetcher = require('./SiccodeFetcher');
 import IndicesFetcher = require('./IndicesFetcher');
 import YearHighLowFetcher = require('./YearHighLowFetcher');
-import SqueezeRecorder = require('./SqueezeRecorder');
-import MoneyFlowRecorder = require('./MoneyFlowRecorder');
-import SuperTrendRecorder = require('./SuperTrendRecorder');
-import VwapRecorder = require('./VwapRecorder');
 import SnapShotFetcher = require('./SnapShotFetcher');
 
 import config = require('../config/Config');
@@ -50,7 +46,6 @@ import YearHighLowRecorder = require('../datastream/YearHighLowRecorder');
 import TradeCounter = require('../datastream/TradeCounter');
 import AggFilter = require('../datastream/AggFilter');
 import TradePriceFilter = require('../datastream/TradePriceFilter');
-import UVCalculator = require('../datastream/UVCalculator');
 import MissingSymbolSupplier = require('../datastream/MissingSymbolSupplier');
 import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
 import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
@@ -65,10 +60,6 @@ class Server {
   securityDatastore: SecurityDatastore;
   siccodeMap: SiccodeMap;
   snapShotFetcher: SnapShotFetcher;
-  squeezeRecorder: SqueezeRecorder;
-  vwapRecorder: VwapRecorder;
-  superTrendRecorder: SuperTrendRecorder;
-  moneyFlowRecorder: MoneyFlowRecorder;
   trendingFetcher: TrendingFetcher;
   chunkSize = 8000;
   symbolSeeder: SymbolSeeder;
@@ -89,7 +80,6 @@ class Server {
   yearHighLowFetcher: YearHighLowFetcher;
   aggFilter: AggFilter;
   priceFilter: TradePriceFilter;
-  UV: UVCalculator;
   closePriceFetcher: ClosePriceFetcher;
   resetDate: Date;
   streamBackup: Array<any> = [];
@@ -292,15 +282,6 @@ class Server {
       res.send('OK')
     });
 
-    // TEST API to check agg saving
-    this.app.post('/api/test_uv', (req, res) => {
-      console.info('Test Create UV:', req.body)
-      const { symbol, prev_uv, uv } = req.body
-      const uvSignal = new UV(symbol, prev_uv, uv)
-      this.UV.push(uvSignal)
-      res.send('OK')
-    });
-
     // TEST API to save security
     this.app.post('/api/securities/:symbol', (req, res) => {
       let security = this.securityDatastore.getSecurity(req.params.symbol)
@@ -431,10 +412,6 @@ class Server {
     })
 
     this.snapShotFetcher = new SnapShotFetcher(this.securityDatastore);
-    this.squeezeRecorder = new SqueezeRecorder(this.securityDatastore, this.snapShotFetcher);
-    this.superTrendRecorder = new SuperTrendRecorder(this.securityDatastore, this.snapShotFetcher);
-    this.moneyFlowRecorder = new MoneyFlowRecorder(this.securityDatastore, this.snapShotFetcher);
-    this.vwapRecorder = new VwapRecorder(this.securityDatastore, this.snapShotFetcher);
     this.trendingFetcher = new TrendingFetcher(this.securityDatastore, config);
     this.symbolFetcher = new SymbolFetcher(this.securityDatastore, this.siccodeMap, config);
     this.symbolSeeder = new SymbolSeeder(this.securityDatastore);
@@ -443,7 +420,6 @@ class Server {
     this.yearHighLowFetcher = new YearHighLowFetcher(this.securityDatastore);
     this.closePriceFetcher = new ClosePriceFetcher(this.securityDatastore);
     this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
-    // this.UV = new UVCalculator(this.securityDatastore, this.snapShotFetcher, config)
 
 
     // Discovery Realtime update handling
@@ -464,7 +440,7 @@ class Server {
     // Process Trade event from Polygon
     this.st = new Stream.Transform({ objectMode: true });
     this.st
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
+      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(new SignificanceFilter(this.securityDatastore))
       .pipe(new TrendingRecorder(this.securityDatastore, config))
       // .pipe(new ConsistencyFilter(this.securityDatastore))
@@ -475,21 +451,15 @@ class Server {
     this.aggFilter = new AggFilter(this.securityDatastore, this.rtStream)
     this.agStream = new Stream.Transform({ objectMode: true });
     this.agStream
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
+      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(this.aggFilter)
 
     this.priceStream = new Stream.Transform({ objectMode: true });
     this.priceFilter = new TradePriceFilter(this.securityDatastore);
     this.priceStream
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
+      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(this.priceFilter)
 
-
-    // this.UV.init();
-    this.squeezeRecorder.init();
-    this.moneyFlowRecorder.init();
-    this.superTrendRecorder.init();
-    this.vwapRecorder.init();
 
     if (process.env.NODE_ENV === 'production') {
       this.init();
@@ -515,7 +485,7 @@ class Server {
       await this.yearHighLowFetcher.fetchAll()
       await this.closePriceFetcher.fetchAll()
       await this.newsFetcher.fetchAll()
-      await this.snapShotFetcher.fetchAll()
+      this.snapShotFetcher.fetchAll()
 
       // this.cleanDiscoveryFiles();
     } catch (e) {
@@ -547,9 +517,8 @@ class Server {
     await this.yearHighLowFetcher.fetchAll()
     await this.closePriceFetcher.fetchAll()
     await this.newsFetcher.fetchAll()
-    // await this.UV.allWeekMonthly();
 
-    await this.snapShotFetcher.fetchAll();
+    this.snapShotFetcher.fetchAll();
     this.snapShotFetcher.schedule();
 
     // TODO: seed symbols again using https://polygon.io/docs/#get_v1_meta_symbols__symbol__company_anchor

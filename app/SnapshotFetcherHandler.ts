@@ -1,10 +1,18 @@
+import { EventEmitter } from "stream";
 import moment = require("moment-timezone");
 
-import { SFCommand, SFResult } from "../types/SnapshotFetcherMsg";
+import { SFCommand } from "../types/SnapshotFetcherMsg";
+import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
 import { getSnapshotTickers, getSnapshotBars } from "./Api";
+
+import SqueezeRecorder = require("./SqueezeRecorder");
+import SuperTrendRecorder = require("./SuperTrendRecorder");
+import MoneyFlowRecorder = require("./MoneyFlowRecorder");
+import VwapRecorder = require("./VwapRecorder");
 
 class SnapshotFetcherHandler {
   symbols: Array<string> = [];
+  subscribers: Array<EventEmitter & SnapshotFetchSubscriber> = [];
 
   constructor () {
     console.log('Child Process running for SnapshotFetcher');
@@ -19,18 +27,23 @@ class SnapshotFetcherHandler {
           this.symbols = message.data;
         }
         this.handleFetch(message.invokeCnt);
+      } else if (message.type === 'fetch-all') {
+        if (Array.isArray(message.data)) {
+          this.symbols = message.data;
+        }
+        this.fetchAll();
       }
     })
   }
 
   async handleFetch (invokeCnt: number) {
-    let timeframes = ['15m'];
+    let timeframes = [];
     if (invokeCnt % 3 === 0) {
       timeframes = ['15m', '30m', '1h', '2h', '4h', '1d']
     }
 
     try {
-      console.log('SnapshotFetcher cron invoked');
+      console.log('SnapshotFetcher cron invoked', invokeCnt);
       await this.fetchAll(timeframes, invokeCnt);
     } catch (e) {
       console.log(e)
@@ -74,7 +87,7 @@ class SnapshotFetcherHandler {
   }
 
   async fetchOne(symbol, tickerBaseData, tf: Array<string> = null, invokeCnt = 0) {
-    const timeframes = [{
+    const timeframes: Array<SnapshotFetchTimeframe> = [{
       val: '15m',
       delta_time: 30,
       interval: 'minute',
@@ -160,20 +173,25 @@ class SnapshotFetcherHandler {
           }
         }
 
-        const param: SFResult = {
-          type: 'result',
-          symbol,
-          baseData: tickerBaseData,
-          timeframe,
-          aggs,
-          invokeCnt
+        for (const module of this.subscribers) {
+          module.onFetchComplete(symbol,tickerBaseData, timeframe, aggs, invokeCnt);
         }
-        process.send && process.send(param)
       } catch (err) {
         // console.log(`SnapShotFetcher err ${symbol} ${timeframe['val']}:`, err);
       }
     }
   }
+
+  subscribe(module: EventEmitter & SnapshotFetchSubscriber) {
+    this.subscribers.push(module);
+    module.on(SnapshotFetchEvent.ProcessCompleteEvent, (data: SnapshotDataProcessResult) => {
+      process.send && process.send(data);
+    });
+  }
 }
 
-new SnapshotFetcherHandler()
+const handler = new SnapshotFetcherHandler();
+handler.subscribe(new SqueezeRecorder());
+handler.subscribe(new SuperTrendRecorder());
+handler.subscribe(new MoneyFlowRecorder());
+handler.subscribe(new VwapRecorder());

@@ -1,28 +1,20 @@
+import { EventEmitter } from "stream";
 import * as z from "zebras";
 
-import SecurityDatastore = require("./SecurityDatastore");
-import SnapShotFetcher = require("./SnapShotFetcher");
 import ZebraExtended = require("../utils/ZebraExtended");
 import { checkInvokeCountForTimeframe } from '../utils/Helper';
+import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
 
 const ze = new ZebraExtended();
 
-class SuperTrendRecorder {
-  _securityDatastore: SecurityDatastore;
-  _snapShotFetcher: SnapShotFetcher;
+class SuperTrendRecorder extends EventEmitter implements SnapshotFetchSubscriber {
 
-  constructor(securityDatastore: SecurityDatastore, snapShotFetcher: SnapShotFetcher) {
-    this._securityDatastore = securityDatastore;
-    this._snapShotFetcher = snapShotFetcher;
+  constructor() {
+    super();
   }
 
-  fetchOne(symbol, tickerBaseData, timeframe, aggs, invokeCnt) {
+  fetchOne(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
     if (!checkInvokeCountForTimeframe(timeframe.val, invokeCnt)) {
-      return;
-    }
-
-    const security = this._securityDatastore.getSecurity(symbol);
-    if (!security) {
       return;
     }
 
@@ -38,7 +30,7 @@ class SuperTrendRecorder {
       aggs = JSON.parse(JSON.stringify(aggs));
 
       // Create DataFrame
-      let df = aggs.reverse();
+      let df: any = aggs.reverse();
 
       // Calculates TR, ATR (average true range)
       const ac = [ ...z.getCol('c', df) ];
@@ -128,14 +120,22 @@ class SuperTrendRecorder {
     if (!isNaN(pricePoint)) {
       pricePoint = parseFloat(pricePoint.toFixed(3))
     }
-    security.trend[timeframe['val']] = [
-      result ? 1 : 0, pricePoint
-    ];
-    this._securityDatastore.setSecurity(security);
+
+    const event: SnapshotDataProcessResult = {
+      type: 'supertrend',
+      timeframe: timeframe.val,
+      data: {
+        symbol,
+        trend: [
+          result ? 1 : 0, pricePoint
+        ]
+      }
+    }
+    this.emit(SnapshotFetchEvent.ProcessCompleteEvent, event);
   }
 
-  init() {
-    this._snapShotFetcher.subscribe(this.fetchOne.bind(this));
+  onFetchComplete(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
+    this.fetchOne(symbol, tickerBaseData, timeframe, aggs, invokeCnt);
   }
 }
 
