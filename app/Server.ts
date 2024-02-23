@@ -28,7 +28,6 @@ import marketWatcher from './MarketWatcher';
 
 import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
-import UV = require('../types/UV');
 import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
 import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';

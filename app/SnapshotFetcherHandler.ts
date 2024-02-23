@@ -52,10 +52,10 @@ class SnapshotFetcherHandler {
 
   /**
    * 
-   * @param timeframe Array of timeframes to fetch
+   * @param timeframes Array of timeframes to fetch
    * @param invokeCnt An integer that shows current cron job invoke count
    */
-  async fetchAll(timeframe: Array<string> = null, invokeCnt = 0) {
+  async fetchAll(timeframes: Array<string> = null, invokeCnt = 0) {
     let tickers = []
     try {
       tickers = await getSnapshotTickers()
@@ -81,7 +81,7 @@ class SnapshotFetcherHandler {
     for (const group of groups) {
       await Promise.all(group.map(symbol => {
         const tickerBaseData = tickers.find(item => item.ticker === symbol)
-        return this.fetchOne(symbol, tickerBaseData, timeframe, invokeCnt);
+        return this.fetchOne(symbol, tickerBaseData, timeframes, invokeCnt);
       }))
     }
   }
