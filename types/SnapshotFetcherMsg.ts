@@ -1,5 +1,5 @@
 export interface SFCommand {
-  type: 'fetch',
+  type: 'fetch' | 'fetch-all',
   invokeCnt: number,
   data: any
 }

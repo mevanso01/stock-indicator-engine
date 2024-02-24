@@ -1,37 +1,32 @@
-import SecurityDatastore = require("./SecurityDatastore");
-import SnapShotFetcher = require("./SnapShotFetcher");
+import { EventEmitter } from "stream";
+import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
 
-class VwapRecorder {
-  _securityDatastore: SecurityDatastore;
-  _snapShotFetcher: SnapShotFetcher;
+class VwapRecorder extends EventEmitter implements SnapshotFetchSubscriber {
 
-  constructor(securityDatastore: SecurityDatastore, snapShotFetcher: SnapShotFetcher) {
-    this._securityDatastore = securityDatastore;
-    this._snapShotFetcher = snapShotFetcher;
+  constructor() {
+    super();
   }
 
-  fetchOne(symbol, tickerBaseData, timeframe, aggs, invokeCnt) {
+  fetchOne(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
     // Accepts all timeframe snapshot fetch every 15 minutes
     if (invokeCnt % 3 !== 0) {
       return;
     }
 
-    const security = this._securityDatastore.getSecurity(symbol)
-    if (!security) {
-      return;
+    const vwap = aggs[0].vw;
+    const event: SnapshotDataProcessResult = {
+      type: 'vwap',
+      timeframe: timeframe.val,
+      data: {
+        symbol,
+        vwap
+      }
     }
-
-    const lastItem = aggs[0];
-    security.VWAP[timeframe.val] = lastItem.vw;
-    security.VWAP_DIST[timeframe.val] = (security.lastTradePrice - security.VWAP[timeframe.val]) / security.VWAP[timeframe.val] * 100;
-    if (!isNaN(security.VWAP_DIST[timeframe.val])) {
-      security.VWAP_DIST[timeframe.val] = parseFloat(security.VWAP_DIST[timeframe.val].toFixed(2))
-    }
-    this._securityDatastore.setSecurity(security);
+    this.emit(SnapshotFetchEvent.ProcessCompleteEvent, event);
   }
 
-  init() {
-    this._snapShotFetcher.subscribe(this.fetchOne.bind(this))
+  onFetchComplete(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
+    this.fetchOne(symbol, tickerBaseData, timeframe, aggs, invokeCnt);
   }
 }
 

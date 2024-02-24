@@ -1,39 +1,39 @@
-import SecurityDatastore = require("./SecurityDatastore");
-import SnapShotFetcher = require("./SnapShotFetcher");
+import { EventEmitter } from "stream";
+
 import { checkInvokeCountForTimeframe } from '../utils/Helper';
 import { SecurityVolAggItem } from "../types/SecurityVolAggItem";
+import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
 
-class MoneyFlowRecorder {
-  _securityDatastore: SecurityDatastore;
-  _snapShotFetcher: SnapShotFetcher;
+class MoneyFlowRecorder extends EventEmitter implements SnapshotFetchSubscriber {
 
-  constructor(securityDatastore: SecurityDatastore, snapShotFetcher: SnapShotFetcher) {
-    this._securityDatastore = securityDatastore;
-    this._snapShotFetcher = snapShotFetcher;
+  constructor() {
+    super();
   }
 
-  async fetchOne(symbol, tickerBaseData, timeframe, aggs, invokeCnt) {
+  async fetchOne(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
     if (!checkInvokeCountForTimeframe(timeframe.val, invokeCnt)) {
       return;
     }
 
-    const security = this._securityDatastore.getSecurity(symbol);
-    if (!security) {
-      return;
-    }
-
     try {
-      security.moneyFlowHistory[timeframe['val']] = (aggs || []).slice(0, 10).map(({v, vw, t}): SecurityVolAggItem => ({
-        v, vw, t
-      } as SecurityVolAggItem ));
-      this._securityDatastore.setSecurity(security);
+      const event: SnapshotDataProcessResult = {
+        type: 'moneyflow',
+        timeframe: timeframe.val,
+        data: {
+          symbol,
+          moneyflow: (aggs || []).slice(0, 10).map(({v, vw, t}): SecurityVolAggItem => ({
+            v, vw, t
+          } as SecurityVolAggItem ))
+        }
+      }
+      this.emit(SnapshotFetchEvent.ProcessCompleteEvent, event);
     } catch (err) {
       // console.log(`MoneyFlow Calculation err ${symbol} ${timeframe['val']}:`, err);
     }
   }
 
-  init() {
-    this._snapShotFetcher.subscribe(this.fetchOne.bind(this));
+  onFetchComplete(symbol: string, tickerBaseData: Array<any>, timeframe: SnapshotFetchTimeframe, aggs: Array<any>, invokeCnt: number) {
+    this.fetchOne(symbol, tickerBaseData, timeframe, aggs, invokeCnt);
   }
 }
 
