@@ -532,6 +532,8 @@ class Server {
 
     this.listenTrade()
     this.listenAgg()
+    this.listenHalt()
+    this.listenLULD()
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
