@@ -466,7 +466,7 @@ class Server {
     // Process Halt | LULD events from Alpaca
     this.haltLULDStream = new Stream.Transform({ objectMode: true });
     this.haltLULDStream
-      .pipe(new HaltLULDParser(this.securityDatastore));
+      .pipe(new HaltLULDParser(this.securityDatastore, this.rtStream));
 
     if (process.env.NODE_ENV === 'production') {
       this.init();

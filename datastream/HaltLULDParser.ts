@@ -5,11 +5,13 @@ import AlpacaHalt = require('../types/AlpacaHalt');
 
 class HaltLULDParser extends Stream.Transform {
   securityDatastore: SecurityDatastore;
+  rtStream: Stream.Transform;
 
-  constructor(securityDatastore: SecurityDatastore) {
+  constructor(securityDatastore: SecurityDatastore, rtStream: Stream.Transform) {
     super({ objectMode: true });
 
     this.securityDatastore = securityDatastore;
+    this.rtStream = rtStream;
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
@@ -18,11 +20,13 @@ class HaltLULDParser extends Stream.Transform {
       const security = this.securityDatastore.getSecurity(chunk.symbol);
       if (security) {
         security.onReceiveLULD(chunk);
+        this.rtStream.push(chunk);
       }
     } else if (chunk instanceof AlpacaHalt) {
       const security = this.securityDatastore.getSecurity(chunk.symbol);
       if (security) {
         security.onReceiveHalt(chunk);
+        this.rtStream.push(chunk);
       }
     }
 

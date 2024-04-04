@@ -3,6 +3,8 @@ import SecurityDatastore = require('../app/SecurityDatastore');
 import TradePrice = require('../types/TradePrice');
 import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
+import AlpacaHalt = require('../types/AlpacaHalt');
+import AlpacaLULD = require('../types/AlpacaLULD');
 import { RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
 
 class RealtimeUpdateBatcher extends Stream.Transform {
@@ -41,6 +43,17 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       const updateItem = this.getUpdateItem(chunk.symbol);
       updateItem.volume = [];
       updateItem.moneyflow = [];
+    } else if (chunk instanceof AlpacaHalt) {
+      const updateItem = this.getUpdateItem(chunk.symbol);
+      if (chunk.isHalt()) {
+        updateItem.halt = 1;
+        updateItem.luld = -1;
+      } else if (chunk.isResume()) {
+        updateItem.halt = -1;
+      }
+    } else if (chunk instanceof AlpacaLULD) {
+      const updateItem = this.getUpdateItem(chunk.symbol);
+      updateItem.luld = [chunk.up, chunk.down];
     }
 
     callback();
