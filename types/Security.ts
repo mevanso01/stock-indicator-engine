@@ -4,6 +4,8 @@ import SecurityDatastore = require("../app/SecurityDatastore");
 import Trade = require("./Trade");
 import Aggregate = require("./Aggregate");
 import TradePrice = require("./TradePrice");
+import AlpacaLULD = require('./AlpacaLULD');
+import AlpacaHalt = require('./AlpacaHalt');
 import { getSnapshotBars, getStockSplit } from '../app/Api'
 import { TFObject } from "./TFObject";
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
@@ -56,6 +58,9 @@ class Security {
 
   gapFilled = false;
   gap = 0;
+
+  luld: AlpacaLULD = null;
+  halt: AlpacaHalt = null;
 
   squeeze: TFObject<any> = null;
   trend: TFObject<Array<any>> = null;
@@ -547,9 +552,35 @@ class Security {
     }
   }
 
+  async onReceiveLULD(luld: AlpacaLULD) {
+    try {
+      if (this.halt) {
+        return;
+      }
+      const priceDist5m = await this.getPriceDistList('5m') as Array<number>;
+      if (priceDist5m[0] >= 3) {
+        this.luld = luld;
+      }
+    } catch (e) {}
+  }
+
+  async onReceiveHalt(halt: AlpacaHalt) {
+    try {
+      this.luld = null;
+      if (halt.isResume()) {
+        this.halt = null;
+      }
+      if (halt.isHalt()) {
+        this.halt = halt;
+      }
+    } catch (e) {}
+  }
+
   async getPriceDistList(timeframe = null) {
-    if (!this.last1MHistory) {
-      await this.fetchAggHistoryDetails();
+    if (!timeframe || timeframe === '1w' || timeframe === '1mo') {
+      if (!this.last1MHistory) {
+        await this.fetchAggHistoryDetails();
+      }
     }
 
     const res = {
@@ -635,51 +666,53 @@ class Security {
     }
 
     // For 1w, 1mo timeframes
-    const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
-    let splitRatio1WFrom = todayStr;
-    let splitRatio1WTo = todayStr;
-    let splitRatio1MFrom = todayStr;
-    let splitRatio1MTo = todayStr;
-    if (!this.lastHistory.length) {
-      const priorDayStr = moment(new Date()).subtract(1, 'day').tz('America/New_York').format('YYYY-MM-DD');
-      splitRatio1WTo = priorDayStr;
-      splitRatio1MTo = priorDayStr;
-    }
-
-    let prior1WLastPrice = null;
-    let prior1MLastPrice = null;
-    const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
-    for (let i = 0 ; i < this.last1MHistory.length ; i ++) {
-      const item = this.last1MHistory[i];
-      const t = moment(item.t);
-      if (t.isAfter(t1Wago)) {
-        prior1WLastPrice = item.c;
-        splitRatio1WFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
-      } else {
-        break;
+    if (!timeframe || timeframe === '1w' || timeframe === '1mo') {
+      const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
+      let splitRatio1WFrom = todayStr;
+      let splitRatio1WTo = todayStr;
+      let splitRatio1MFrom = todayStr;
+      let splitRatio1MTo = todayStr;
+      if (!this.lastHistory.length) {
+        const priorDayStr = moment(new Date()).subtract(1, 'day').tz('America/New_York').format('YYYY-MM-DD');
+        splitRatio1WTo = priorDayStr;
+        splitRatio1MTo = priorDayStr;
       }
-    }
-    if (prior1WLastPrice === null) {
-      res.p1W = this.price_dist;
-      dollarDist.p1W = this.dollar_dist;
-    } else {
-      const splitRatio = this.getSplitRatioForRange(splitRatio1WFrom, splitRatio1WTo);
-      res.p1W = (this.lastTradePrice / splitRatio - prior1WLastPrice) / prior1WLastPrice * 100;
-      dollarDist.p1W = this.lastTradePrice / splitRatio - prior1WLastPrice;
-    }
 
-    if (this.last1MHistory.length > 0) {
-      const item = this.last1MHistory[this.last1MHistory.length - 1];
-      prior1MLastPrice = item.c;
-      splitRatio1MFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
-    }
-    if (prior1MLastPrice === null) {
-      res.p1M = this.price_dist;
-      dollarDist.p1M = this.dollar_dist;
-    } else {
-      const splitRatio = this.getSplitRatioForRange(splitRatio1MFrom, splitRatio1MTo);
-      res.p1M = (this.lastTradePrice / splitRatio - prior1MLastPrice) / prior1MLastPrice * 100;
-      dollarDist.p1M = this.lastTradePrice / splitRatio - prior1MLastPrice;
+      let prior1WLastPrice = null;
+      let prior1MLastPrice = null;
+      const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      for (let i = 0 ; i < this.last1MHistory.length ; i ++) {
+        const item = this.last1MHistory[i];
+        const t = moment(item.t);
+        if (t.isAfter(t1Wago)) {
+          prior1WLastPrice = item.c;
+          splitRatio1WFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
+        } else {
+          break;
+        }
+      }
+      if (prior1WLastPrice === null) {
+        res.p1W = this.price_dist;
+        dollarDist.p1W = this.dollar_dist;
+      } else {
+        const splitRatio = this.getSplitRatioForRange(splitRatio1WFrom, splitRatio1WTo);
+        res.p1W = (this.lastTradePrice / splitRatio - prior1WLastPrice) / prior1WLastPrice * 100;
+        dollarDist.p1W = this.lastTradePrice / splitRatio - prior1WLastPrice;
+      }
+
+      if (this.last1MHistory.length > 0) {
+        const item = this.last1MHistory[this.last1MHistory.length - 1];
+        prior1MLastPrice = item.c;
+        splitRatio1MFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
+      }
+      if (prior1MLastPrice === null) {
+        res.p1M = this.price_dist;
+        dollarDist.p1M = this.dollar_dist;
+      } else {
+        const splitRatio = this.getSplitRatioForRange(splitRatio1MFrom, splitRatio1MTo);
+        res.p1M = (this.lastTradePrice / splitRatio - prior1MLastPrice) / prior1MLastPrice * 100;
+        dollarDist.p1M = this.lastTradePrice / splitRatio - prior1MLastPrice;
+      }
     }
 
     // Refactor result
