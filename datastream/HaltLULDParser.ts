@@ -3,6 +3,8 @@ import SecurityDatastore = require('../app/SecurityDatastore');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
 
+const test_symbols = (process.env.TEST_SYMBOLS || 'TEST').split(',');
+
 class HaltLULDParser extends Stream.Transform {
   securityDatastore: SecurityDatastore;
   rtStream: Stream.Transform;
@@ -16,6 +18,11 @@ class HaltLULDParser extends Stream.Transform {
 
   // eslint-disable-next-line @typescript-eslint/ban-types
   _transform(chunk, encoding, done: Function) {
+    if (test_symbols.includes(chunk?.symbol)) {
+      done();
+      return;
+    }
+
     if (chunk instanceof AlpacaLULD) {
       const security = this.securityDatastore.getSecurity(chunk.symbol);
       if (security) {
