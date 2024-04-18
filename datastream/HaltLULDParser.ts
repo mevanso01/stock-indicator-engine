@@ -17,7 +17,7 @@ class HaltLULDParser extends Stream.Transform {
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
-  _transform(chunk, encoding, done: Function) {
+  async _transform(chunk, encoding, done: Function) {
     if (test_symbols.includes(chunk?.symbol)) {
       done();
       return;
@@ -26,8 +26,8 @@ class HaltLULDParser extends Stream.Transform {
     if (chunk instanceof AlpacaLULD) {
       const security = this.securityDatastore.getSecurity(chunk.symbol);
       if (security) {
-        security.onReceiveLULD(chunk);
-        this.rtStream.push(chunk);
+        await security.onReceiveLULD(chunk);
+        security.luld === chunk && this.rtStream.push(chunk);
       }
     } else if (chunk instanceof AlpacaHalt) {
       const security = this.securityDatastore.getSecurity(chunk.symbol);

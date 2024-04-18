@@ -38,6 +38,7 @@ import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 import Polygon from './Polygon';
 import NewsFilterClient from './NewsFilterClient';
+import redisServiceClient from './RedisServiceClient';
 import ActiveTickDoctor = require('./ActiveTickDoctor');
 import ClosePriceFetcher = require('./ClosePriceFetcher');
 
@@ -100,12 +101,13 @@ class Server {
     this.polygonClient.subscribe(['T.*'/*, 'AM.*'*/]);
 
     this.app = app;
-    // this.redisClient = createClient();
     this.securityDatastore = new SecurityDatastore();
     this.securityDatastore.loadDefaultSymbols(config);
 
     this.newsFilterClient = new NewsFilterClient(this.securityDatastore);
     this.newsFilterClient.connect();
+
+    redisServiceClient.initClient();
 
     this.siccodeMap = new SiccodeMap();
 
@@ -722,6 +724,7 @@ class Server {
         mf: security.getMoneyFlow(timeframe),                        // money flow
         rv: security.getMoneyFlow(timeframe, true),                  // real volume
         h: !!security.halt,                                          // is Halt
+        lht: security.lastHaltAt,                                    // last halt timestamp
         ud: security.luld ? [security.luld.up, security.luld.down] : null,    // LULD
         // o: this.securityDatastore.hasOptions(security.symbol)
       }

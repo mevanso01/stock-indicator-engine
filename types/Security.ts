@@ -1,5 +1,6 @@
 ﻿import moment = require('moment-timezone');
 import SecurityDatastore = require("../app/SecurityDatastore");
+import redisServiceClient from '../app/RedisServiceClient';
 
 import Trade = require("./Trade");
 import Aggregate = require("./Aggregate");
@@ -61,6 +62,7 @@ class Security {
 
   luld: AlpacaLULD = null;
   halt: AlpacaHalt = null;
+  lastHaltAt: number = null;
 
   squeeze: TFObject<any> = null;
   trend: TFObject<Array<any>> = null;
@@ -246,6 +248,8 @@ class Security {
     if (this.exchange == "nasdaq") {
       this.indices.push(this.exchange);
     }
+
+    this.fetchRedisData();
   }
 
   isTrending(config: any) {
@@ -421,6 +425,24 @@ class Security {
     }
   }
 
+  async fetchRedisData() {
+    try {
+      const symbolData = await redisServiceClient.getSymbolData(this.symbol);
+      if (symbolData?.h) {
+        this.halt = new AlpacaHalt({
+          S: this.symbol,
+          sc: symbolData.h.sc,
+          rc: symbolData.h.rc,
+          t: symbolData.h.ts
+        })
+      }
+      if (typeof symbolData?.lht === 'number') {
+        this.lastHaltAt = symbolData.lht;
+      }
+    } catch (e) {
+    }
+  }
+
   onReceiveTrade(trade: TradePrice) {
     // save price & date
     let shouldeOverride = false;
@@ -572,7 +594,9 @@ class Security {
       }
       if (halt.isHalt()) {
         this.halt = halt;
+        this.lastHaltAt = halt.timestamp.getTime();
       }
+      await redisServiceClient.persistHalt(halt);
     } catch (e) {}
   }
 
