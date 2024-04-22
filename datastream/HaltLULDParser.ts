@@ -1,0 +1,49 @@
+import Stream = require('stream');
+import SecurityDatastore = require('../app/SecurityDatastore');
+import AlpacaLULD = require('../types/AlpacaLULD');
+import AlpacaHalt = require('../types/AlpacaHalt');
+
+const test_symbols = (process.env.TEST_SYMBOLS || 'TEST').split(',');
+
+class HaltLULDParser extends Stream.Transform {
+  securityDatastore: SecurityDatastore;
+  rtStream: Stream.Transform;
+
+  constructor(securityDatastore: SecurityDatastore, rtStream: Stream.Transform) {
+    super({ objectMode: true });
+
+    this.securityDatastore = securityDatastore;
+    this.rtStream = rtStream;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/ban-types
+  async _transform(chunk, encoding, done: Function) {
+    if (test_symbols.includes(chunk?.symbol)) {
+      done();
+      return;
+    }
+
+    if (chunk instanceof AlpacaLULD) {
+      const security = this.securityDatastore.getSecurity(chunk.symbol);
+      if (security) {
+        await security.onReceiveLULD(chunk);
+        security.luld === chunk && this.rtStream.push(chunk);
+      }
+    } else if (chunk instanceof AlpacaHalt) {
+      const security = this.securityDatastore.getSecurity(chunk.symbol);
+      if (security) {
+        security.onReceiveHalt(chunk);
+        this.rtStream.push(chunk);
+      }
+    }
+
+    done();
+  }
+
+  // eslint-disable-next-line @typescript-eslint/ban-types
+  _flush(done: Function) {
+    done();
+  }
+}
+
+export = HaltLULDParser;

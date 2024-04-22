@@ -41,6 +41,8 @@ export default class Polygon extends EventEmitter {
 				this.socket.emit('subscribe', 'T');
 				// this.socket.emit('subscribe', 'AM');
 				this.socket.emit('subscribe', 'A');
+				this.socket.emit('subscribe', 'ALPACA_LULD');
+				this.socket.emit('subscribe', 'ALPACA_STATUS');
 			}, 3000);
 		})
 		this.socket.on('connect_error', (e) => {
@@ -61,6 +63,10 @@ export default class Polygon extends EventEmitter {
 	
 		this.socket.on('polygon', (data) => {
 			this.onMessage(data)
+		})
+
+		this.socket.on('alpaca', (data) => {
+			this.onMessageAlpaca(data);
 		})
 
 		this.socket.on('reconnect_attempt', () => {
@@ -94,9 +100,9 @@ export default class Polygon extends EventEmitter {
 		console.log('Error:', e)
 	}
 
-	onMessage(data) {
+	onMessage(raw) {
 		try {
-			data = JSON.parse(data)
+			const data = JSON.parse(raw)
 			// console.info('Polygon Message:', data)
 			if (Array.isArray(data)) {
 				data.map((msg) => {
@@ -112,7 +118,20 @@ export default class Polygon extends EventEmitter {
 				this.emit(data.ev, data)
 			}
 		} catch (e) {
-			console.info('Invalid Shared Message:', data)
+			console.info('Invalid Polygon Message:', raw)
+		}
+	}
+
+	onMessageAlpaca(raw) {
+		try {
+			const data = JSON.parse(raw);
+			if (Array.isArray(data)) {
+				data.map((msg) => {
+					this.emit(msg.T, msg)
+				})
+			}
+		} catch (e) {
+			console.info('Invalid Alpaca Message:', raw)
 		}
 	}
 

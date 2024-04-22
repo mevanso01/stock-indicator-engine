@@ -5,4 +5,6 @@ export type RealtimeUpdateItem = {
   momentum?: Array<number>;
   volume?: Array<number>;
   moneyflow?: Array<number>;
+  halt?: 1 | -1;
+  luld?: Array<number> | -1;
 }

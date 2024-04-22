@@ -149,7 +149,19 @@ const config = convict({
     format: Boolean,
     default: false,
     env: "DISCOVERY_CDN_INVALIDATION"
-  }
+  },
+  redisHost: {
+    doc: "Redis server host url.",
+    format: "url",
+    default: "127.0.0.1",
+    env: "REDIS_HOST"
+  },
+  redisPort: {
+    doc: "The Redis server's port.",
+    format: "port",
+    default: 6379,
+    env: "REDIS_PORT"
+  },
 });
 
 config.loadFile("./config/defaults/symbols.json");

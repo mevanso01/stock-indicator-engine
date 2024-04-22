@@ -30,12 +30,15 @@ import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
 import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
+import AlpacaLULD = require('../types/AlpacaLULD');
+import AlpacaHalt = require('../types/AlpacaHalt');
 import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
 
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 import Polygon from './Polygon';
 import NewsFilterClient from './NewsFilterClient';
+import redisServiceClient from './RedisServiceClient';
 import ActiveTickDoctor = require('./ActiveTickDoctor');
 import ClosePriceFetcher = require('./ClosePriceFetcher');
 
@@ -48,6 +51,7 @@ import TradePriceFilter = require('../datastream/TradePriceFilter');
 import MissingSymbolSupplier = require('../datastream/MissingSymbolSupplier');
 import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
 import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
+import HaltLULDParser = require('../datastream/HaltLULDParser');
 
 const s3          = new S3({ region: 'us-east-1' });
 
@@ -73,6 +77,7 @@ class Server {
   agStream: Stream.Transform; // Process AM(Aggregate) event 
   priceStream: Stream.Transform;
   rtStream: Stream.Transform;
+  haltLULDStream: Stream.Transform;   // Process Alpaca Halt | LULD events
   app: any;
   marketOpen = false;
   indicesFetcher: IndicesFetcher;
@@ -96,12 +101,13 @@ class Server {
     this.polygonClient.subscribe(['T.*'/*, 'AM.*'*/]);
 
     this.app = app;
-    // this.redisClient = createClient();
     this.securityDatastore = new SecurityDatastore();
     this.securityDatastore.loadDefaultSymbols(config);
 
     this.newsFilterClient = new NewsFilterClient(this.securityDatastore);
     this.newsFilterClient.connect();
+
+    redisServiceClient.initClient();
 
     this.siccodeMap = new SiccodeMap();
 
@@ -459,6 +465,10 @@ class Server {
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(this.priceFilter)
 
+    // Process Halt | LULD events from Alpaca
+    this.haltLULDStream = new Stream.Transform({ objectMode: true });
+    this.haltLULDStream
+      .pipe(new HaltLULDParser(this.securityDatastore, this.rtStream));
 
     if (process.env.NODE_ENV === 'production') {
       this.init();
@@ -524,6 +534,8 @@ class Server {
 
     this.listenTrade()
     this.listenAgg()
+    this.listenHalt()
+    this.listenLULD()
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
@@ -619,6 +631,43 @@ class Server {
     this.agStream.push(agg);
   }
 
+  listenHalt() {
+    /**
+     * {
+        "T": "s",
+        "S": "AAPL",
+        "sc": "H",
+        "sm": "Trading Halt",
+        "rc": "T12",
+        "rm": "Trading Halted; For information requested by NASDAQ",
+        "t": "2021-02-22T19:15:00Z",
+        "z": "C"
+      }
+     */
+    const eventHandler = data => {
+      this.haltLULDStream.push(new AlpacaHalt(data));
+    };
+    this.polygonClient.on('s', eventHandler)
+  }
+
+  listenLULD() {
+    /**
+     * {
+        "T": "l",
+        "S": "IONM",
+        "u": 3.24,
+        "d": 2.65,
+        "i": "B",
+        "t": "2023-04-06T13:34:45.565004401Z",
+        "z": "C"
+      }
+     */
+    const eventHandler = data => {
+      this.haltLULDStream.push(new AlpacaLULD(data));
+    };
+    this.polygonClient.on('l', eventHandler)
+  }
+
   async getDiscoveryData(timeframe = null) {
     const securities = [];
     const test_symbols = (TEST_SYMBOLS || 'TEST').split(',')
@@ -673,7 +722,10 @@ class Server {
         tr: security.getATR(timeframe),                              // ATR%
         st: security.getTrend(timeframe),                            // super trend
         mf: security.getMoneyFlow(timeframe),                        // money flow
-        rv: security.getMoneyFlow(timeframe, true)                     // real volume
+        rv: security.getMoneyFlow(timeframe, true),                  // real volume
+        h: !!security.halt,                                          // is Halt
+        lht: security.lastHaltAt,                                    // last halt timestamp
+        ud: security.luld ? [security.luld.up, security.luld.down] : null,    // LULD
         // o: this.securityDatastore.hasOptions(security.symbol)
       }
     }));
