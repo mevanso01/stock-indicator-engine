@@ -1,4 +1,4 @@
-import { createClient, RedisClientType } from 'redis';
+import { createCluster, RedisClusterType } from 'redis';
 
 import config = require('../config/Config');
 
@@ -6,7 +6,7 @@ import AlpacaHalt = require('../types/AlpacaHalt');
 
 class RedisServiceClient {
   connected:    boolean
-  client!:      RedisClientType
+  cluster!:     RedisClusterType
 
   /**
    * ==========================================
@@ -32,31 +32,35 @@ class RedisServiceClient {
     const host = config.get('redisHost');
     const port = config.get('redisPort');
 
-    this.client = createClient({
-      url: `redis://${host}:${port}`
+    this.cluster = createCluster({
+      rootNodes: [
+        {
+          url: `redis://${host}:${port}`
+        }
+      ]
     })
 
-    this.client.on('error', err => {
+    this.cluster.on('error', err => {
       console.log('Redis Event Error', err)
       this.connected = false
     })
-    this.client.on('end', () => {
+    this.cluster.on('end', () => {
       console.log('Redis Event End')
       this.connected = false
     })
-    this.client.on('connect', () => {
+    this.cluster.on('connect', () => {
       console.log('Redis Event Connect')
     })
-    this.client.on('ready', () => {
+    this.cluster.on('ready', () => {
       console.log('Redis Event Ready')
       this.connected = true
     })
-    this.client.on('reconnecting', () => {
+    this.cluster.on('reconnecting', () => {
       console.log('Redis Event Reconnecting')
     })
 
     try {
-      await this.client.connect();
+      await this.cluster.connect();
     } catch (e) {
       console.log('Redis Client Connection Error', e);
     }
@@ -84,7 +88,7 @@ class RedisServiceClient {
 
   async getSymbolData(symbol: string) {
     try {
-      return JSON.parse(await this.client.GET(symbol));
+      return JSON.parse(await this.cluster.GET(symbol));
     } catch (e) {
       return null;
     }
@@ -105,7 +109,7 @@ class RedisServiceClient {
         symbolData.h = null;
       }
 
-      await this.client.SET(halt.symbol, JSON.stringify(symbolData));
+      await this.cluster.SET(halt.symbol, JSON.stringify(symbolData));
     } catch (e) {
       console.log(this.constructor.name, 'Error', e);
     }
