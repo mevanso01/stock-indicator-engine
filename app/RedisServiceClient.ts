@@ -61,6 +61,7 @@ class RedisServiceClient {
 
     try {
       await this.cluster.connect();
+      this.connected = true;
     } catch (e) {
       console.log('Redis Client Connection Error', e);
     }
