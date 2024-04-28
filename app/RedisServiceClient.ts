@@ -4,9 +4,12 @@ import config = require('../config/Config');
 
 import AlpacaHalt = require('../types/AlpacaHalt');
 
+const RECONNECT_INTERVAL = 5000;
+
 class RedisServiceClient {
   connected:    boolean
   cluster!:     RedisClusterType
+  reconnectTimerId!: NodeJS.Timeout | null;
 
   /**
    * ==========================================
@@ -32,34 +35,45 @@ class RedisServiceClient {
     const host = config.get('redisHost');
     const port = config.get('redisPort');
 
-    this.cluster = createCluster({
-      rootNodes: [
-        {
-          url: `redis://${host}:${port}`
-        }
-      ]
-    })
-
-    this.cluster.on('error', err => {
-      console.log('Redis Event Error', err)
-      this.connected = false
-    })
-    this.cluster.on('end', () => {
-      console.log('Redis Event End')
-      this.connected = false
-    })
-    this.cluster.on('connect', () => {
-      console.log('Redis Event Connect')
-    })
-    this.cluster.on('ready', () => {
-      console.log('Redis Event Ready')
-      this.connected = true
-    })
-    this.cluster.on('reconnecting', () => {
-      console.log('Redis Event Reconnecting')
-    })
-
     try {
+      this.cluster = createCluster({
+        rootNodes: [
+          {
+            url: `redis://${host}:${port}`
+          }
+        ]
+      })
+
+      this.cluster.on('error', err => {
+        console.log('Redis Event Error', err)
+        this.connected = false
+        this.reconnect();
+      })
+      this.cluster.on('end', () => {
+        console.log('Redis Event End')
+        this.connected = false
+        this.reconnect();
+      })
+      this.cluster.on('connect', () => {
+        console.log('Redis Event Connect')
+      })
+      this.cluster.on('ready', () => {
+        console.log('Redis Event Ready')
+        this.connected = true
+      })
+      this.cluster.on('reconnecting', () => {
+        console.log('Redis Event Reconnecting')
+      })
+
+      await this.connect();
+    } catch (e) {
+      console.log('Redis Client Connection Error', e);
+    }
+  }
+
+  async connect () {
+    try {
+      console.log(this.constructor.name, 'Connecting');
       await this.cluster.connect();
       this.connected = true;
     } catch (e) {
@@ -67,25 +81,35 @@ class RedisServiceClient {
     }
   }
 
-  async connect () {
-    if (this.connected) {
-      return Promise.resolve()
-    } else {
-      return new Promise((resolve, reject) => {
-        let maxWaitCnt = 60
-        const intervalId = setInterval(async () => {
-          maxWaitCnt --
-          if (this.connected) {
-            clearInterval(intervalId)
-            resolve(true)
-          } else if (maxWaitCnt <= 0) {
-            clearInterval(intervalId)
-            reject('CONNECTION TIMEOUT')
-          }
-        }, 1000)
-      })
+  reconnect () {
+    if (this.reconnectTimerId) {
+      return;
     }
+    this.reconnectTimerId = setTimeout(() => {
+      this.reconnectTimerId = null;
+      !this.connected && this.connect();
+    }, RECONNECT_INTERVAL);
   }
+
+  // async connect () {
+  //   if (this.connected) {
+  //     return Promise.resolve()
+  //   } else {
+  //     return new Promise((resolve, reject) => {
+  //       let maxWaitCnt = 60
+  //       const intervalId = setInterval(async () => {
+  //         maxWaitCnt --
+  //         if (this.connected) {
+  //           clearInterval(intervalId)
+  //           resolve(true)
+  //         } else if (maxWaitCnt <= 0) {
+  //           clearInterval(intervalId)
+  //           reject('CONNECTION TIMEOUT')
+  //         }
+  //       }, 1000)
+  //     })
+  //   }
+  // }
 
   async getSymbolData(symbol: string) {
     try {
