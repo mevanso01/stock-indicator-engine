@@ -622,6 +622,14 @@ class Server {
       const tradePrice = new TradePrice(trade.symbol, trade.price, null, trade.timestamp.getTime())
       this.priceStream.push(tradePrice)
       this.rtStream.push(tradePrice)
+      if (security.halt && security.halt.isHalt()) {
+        // Push resume 
+        this.haltLULDStream.push(new AlpacaHalt({
+          S: trade.symbol,
+          sc: "3",
+          t: new Date().getTime()
+        }))
+      }
     }
     this.st.push(trade);
     // this.priceStream.push(trade);
