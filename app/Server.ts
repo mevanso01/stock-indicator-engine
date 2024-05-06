@@ -287,6 +287,14 @@ class Server {
       res.send('OK')
     });
 
+    // TEST API to check Halt
+    this.app.post('/api/test_halt', (req, res) => {
+      console.info('Test Create Halt:', req.body)
+      const haltSignal = req.body
+      this.haltLULDStream.push(new AlpacaHalt(haltSignal))
+      res.send('OK')
+    });
+
     // TEST API to check LULD
     this.app.post('/api/test_luld', (req, res) => {
       console.info('Test Create LULD:', req.body)
