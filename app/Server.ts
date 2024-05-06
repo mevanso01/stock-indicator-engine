@@ -287,6 +287,22 @@ class Server {
       res.send('OK')
     });
 
+    // TEST API to check Halt
+    this.app.post('/api/test_halt', (req, res) => {
+      console.info('Test Create Halt:', req.body)
+      const haltSignal = req.body
+      this.haltLULDStream.push(new AlpacaHalt(haltSignal))
+      res.send('OK')
+    });
+
+    // TEST API to check LULD
+    this.app.post('/api/test_luld', (req, res) => {
+      console.info('Test Create LULD:', req.body)
+      const luldSignal = req.body
+      this.haltLULDStream.push(new AlpacaLULD(luldSignal))
+      res.send('OK')
+    });
+
     // TEST API to save security
     this.app.post('/api/securities/:symbol', (req, res) => {
       let security = this.securityDatastore.getSecurity(req.params.symbol)
@@ -622,6 +638,17 @@ class Server {
       const tradePrice = new TradePrice(trade.symbol, trade.price, null, trade.timestamp.getTime())
       this.priceStream.push(tradePrice)
       this.rtStream.push(tradePrice)
+      if (security.halt && security.halt.isHalt()) {
+        // Push resume 
+        this.haltLULDStream.push(new AlpacaHalt({
+          S: trade.symbol,
+          sc: "3",
+          t: new Date().getTime()
+        }))
+      }
+      if (security.luld) {
+        this.haltLULDStream.push(tradePrice);
+      }
     }
     this.st.push(trade);
     // this.priceStream.push(trade);

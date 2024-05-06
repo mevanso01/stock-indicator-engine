@@ -14,6 +14,10 @@ class AlpacaLULD {
     this.timestamp = new Date(data.t);
     this.tape = data.z;
   }
+
+  isRelease() {
+    return !this.up && !this.down;
+  }
 }
 
 export = AlpacaLULD;
