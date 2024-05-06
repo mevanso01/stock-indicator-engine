@@ -630,6 +630,9 @@ class Server {
           t: new Date().getTime()
         }))
       }
+      if (security.luld) {
+        this.haltLULDStream.push(tradePrice);
+      }
     }
     this.st.push(trade);
     // this.priceStream.push(trade);

@@ -53,7 +53,11 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       }
     } else if (chunk instanceof AlpacaLULD) {
       const updateItem = this.getUpdateItem(chunk.symbol);
-      updateItem.luld = [chunk.up, chunk.down];
+      if (chunk.isRelease()) {
+        updateItem.luld = -1;
+      } else {
+        updateItem.luld = [chunk.up, chunk.down];
+      }
     }
 
     callback();

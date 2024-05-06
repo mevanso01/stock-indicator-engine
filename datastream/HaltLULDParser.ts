@@ -2,6 +2,7 @@ import Stream = require('stream');
 import SecurityDatastore = require('../app/SecurityDatastore');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
+import TradePrice = require('../types/TradePrice');
 
 const test_symbols = (process.env.TEST_SYMBOLS || 'TEST').split(',');
 
@@ -34,6 +35,16 @@ class HaltLULDParser extends Stream.Transform {
       if (security) {
         security.onReceiveHalt(chunk);
         this.rtStream.push(chunk);
+      }
+    } else if (chunk instanceof TradePrice) {
+      const security = this.securityDatastore.getSecurity(chunk.symbol);
+      if (security) {
+        if (security.luld && (chunk.price < security.luld.down || chunk.price > security.luld.up)) {
+          security.luld = null;
+          this.rtStream.push(new AlpacaLULD({
+            S: security.symbol
+          }))
+        }
       }
     }
 
