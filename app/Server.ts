@@ -287,6 +287,14 @@ class Server {
       res.send('OK')
     });
 
+    // TEST API to check LULD
+    this.app.post('/api/test_luld', (req, res) => {
+      console.info('Test Create LULD:', req.body)
+      const luldSignal = req.body
+      this.haltLULDStream.push(new AlpacaLULD(luldSignal))
+      res.send('OK')
+    });
+
     // TEST API to save security
     this.app.post('/api/securities/:symbol', (req, res) => {
       let security = this.securityDatastore.getSecurity(req.params.symbol)
