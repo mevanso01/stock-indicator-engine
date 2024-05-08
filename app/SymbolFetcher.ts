@@ -248,6 +248,7 @@ class SymbolFetcher {
           security.sic_code = result['sic_code'];
           security.sic_desc = result['sic_description'];
           security.list_date = result['list_date'];
+          security.marketCap = result['market_cap'];
           security.industry = this._siccodeMap.getIndustry(security.sic_code);
           security.sector = security.industry;
 
