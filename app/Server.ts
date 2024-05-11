@@ -727,7 +727,7 @@ class Server {
       const priceDistList = await security.getPriceDistList(timeframe);
       return {
         s: security.symbol,
-        c: security.marketCap,
+        c: security.marketCap && !isNaN(security.marketCap) ? parseFloat(security.marketCap.toFixed(0)) : security.marketCap,
         l: security.lastTradePrice || 0,
         p: priceDistList,
         v: security.AV || 0,                                // No Volume
