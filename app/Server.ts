@@ -639,12 +639,14 @@ class Server {
       this.priceStream.push(tradePrice)
       this.rtStream.push(tradePrice)
       if (security.halt && security.halt.isHalt()) {
-        // Push resume 
-        this.haltLULDStream.push(new AlpacaHalt({
-          S: trade.symbol,
-          sc: "3",
-          t: new Date().getTime()
-        }))
+        if (security.halt.timestamp < trade.timestamp) {
+          // Push resume 
+          this.haltLULDStream.push(new AlpacaHalt({
+            S: trade.symbol,
+            sc: "3",
+            t: new Date().getTime()
+          }))
+        }
       }
       if (security.luld) {
         this.haltLULDStream.push(tradePrice);
