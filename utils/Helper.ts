@@ -42,3 +42,60 @@ export function getMinuteOffsetESTBased(timestamp) {
   const minute_offset = m.hours() * 60 + m.minutes(); // offset from 00:00 by minute on EST
   return minute_offset;
 }
+
+/**
+ * Calculates starting point of current timeframe.
+ * For example
+ *  Now: '2024/06/14 07:28:20 AM ET'
+ *  tfStartedAt: '2024/05/07 07:28:20 AM ET'
+ * 
+ *  timeframe: 1m,  then Result is '2024/06/14 07:28:00 AM ET'
+ *  timeframe: 5m,  then Result is '2024/06/14 07:25:00 AM ET'
+ *  timeframe: 15m, then Result is '2024/06/14 07:15:00 AM ET'
+ *  timeframe: 30m, then Result is '2024/06/14 07:00:00 AM ET'
+ *  timeframe: 1h,   then Result is '2024/06/14 07:00:00 AM ET'
+ *  timeframe: 2h,   then Result is '2024/06/14 06:00:00 AM ET'
+ *  timeframe: 4h,   then Result is '2024/06/14 04:00:00 AM ET'
+ *  timeframe: 1d,  then Result is '2024/06/14 04:00:00 AM ET'
+ *  timeframe: 1w,   then Result is '2024/06/11 07:28:20 AM ET'
+ *  timeframe: 1mo,   then Result is '2024/06/07 07:28:20 AM ET'
+ * 
+ * @param {string} timeframe '1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'
+ * @param {*} tfStartedAt Starting date for calculation. Only valid for '1w' and '1mo' timeframes
+ * @returns Date object
+ */
+export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt, now: Date): Date {
+  const tfInfo = {
+    '1m': 1,
+    '5m': 5,
+    '15m': 15,
+    '30m': 30,
+    '1h': 60,
+    '2h': 120,
+    '4h': 240
+  }
+  const dayStart = moment(new Date()).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
+  const dayEnd = moment(new Date()).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
+
+  let res;
+
+  if (timeframe === '1w' || timeframe === '1mo') {
+    if (!tfStartedAt) return dayStart.toDate();
+    let diff;
+    if (timeframe === '1w') {
+      diff = parseInt(moment.duration(moment(dayStart).diff(moment(tfStartedAt))).asWeeks().toString())
+      res = moment(tfStartedAt).add(diff, 'weeks');
+    } else {
+      diff = parseInt(moment.duration(moment(dayStart).diff(moment(tfStartedAt))).asMonths().toString())
+      res = moment(tfStartedAt).add(diff, 'months');
+    }
+    return res.toDate();
+  }
+  if (timeframe === '1d') return dayStart.toDate();
+  if (!tfInfo.hasOwnProperty(timeframe)) return null;
+
+  const diff = Math.floor(parseInt(moment.duration(moment(now).diff(dayStart)).asMinutes().toString()) / tfInfo[timeframe]);
+  res = moment(dayStart).add(diff * tfInfo[timeframe], 'minutes');
+  if (res.isAfter(dayEnd)) res = dayEnd;
+  return res.toDate();
+}

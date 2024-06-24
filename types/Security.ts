@@ -11,7 +11,7 @@ import { getSnapshotBars, getStockSplit } from '../app/Api'
 import { TFObject } from "./TFObject";
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
-import { getMinuteOffsetESTBased } from '../utils/Helper';
+import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased } from '../utils/Helper';
 
 class Security {
   symbol: string;
@@ -34,6 +34,7 @@ class Security {
   dollar_dist = 0;
   yearHigh: number = null;
   yearLow: number = null;
+  dailyTrade: TFObject<SecurityTradeCountStatus> = null;
   dailyHigh: number = null;
   dailyLow: number = null;
   latestHigh: Trade = null;
@@ -147,6 +148,18 @@ class Security {
     this.sic_code = sic_code;
     this.sic_desc = sic_desc;
     this.list_date = list_date;
+    this.dailyTrade = {
+      '1m': null,
+      '5m': null,
+      '15m': null,
+      '30m': null,
+      '1h': null,
+      '2h': null,
+      '4h': null,
+      '1d': null,
+      '1w': null,
+      '1mo': null
+    };
     this.VWAP = {
       '1m': 0,
       '5m': 0,
@@ -445,7 +458,7 @@ class Security {
   }
 
   onReceiveTrade(trade: TradePrice) {
-    // save price & date
+    // Persist trade in lastHistory
     let shouldeOverride = false;
     const now = trade.timestamp;
     if (!Array.isArray(this.lastHistory)) {
@@ -478,6 +491,23 @@ class Security {
       }
     }
     this.lastHistory.splice(0, spliceIndex);
+
+    // Calculate daily trade count for each timeframe
+    const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+    for (const tf of timeframes) {
+      const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, now).getTime();
+      if (!this.dailyTrade[tf]) {
+        this.dailyTrade[tf] = {
+          cnt: 0,
+          t: timeframeWindowStartingPoint
+        } as SecurityTradeCountStatus;
+      }
+      if (this.dailyTrade[tf].t < timeframeWindowStartingPoint) {
+        this.dailyTrade[tf].t = timeframeWindowStartingPoint;
+        this.dailyTrade[tf].cnt = 0;
+      }
+      this.dailyTrade[tf].cnt ++;
+    }
   }
 
   onReceiveAgg(agg: Aggregate) {
@@ -1222,6 +1252,11 @@ type SecurityVolAggStatus = {
   tv: number,   // total sum of volume for a single timeframe window
   mf: number    // total sum of volume * price for a single timeframe window,
   t: number     // beginning timestamp of timeframe window
+}
+
+type SecurityTradeCountStatus = {
+  cnt: number;  // total number of trades during current timeframe window
+  t: number;    // beginning timestamp of timeframe window
 }
 
 export = Security;
