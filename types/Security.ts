@@ -76,16 +76,17 @@ class Security {
   vw1MHistory: Array<number> = null;             // last 1 month vw history
   vw1WHistory: Array<number> = null;             // last 1 week vw history
 
-  aggHistory: TFObject<Array<SecurityAggItem>> = null;       // Last 10 data points(vw, v) for every timeframe, In descending Order
-  volAggHistory: TFObject<Array<SecurityVolAggItem>> = null;          // (vw, v) aggs data for today for every timeframe, In decending Order
+  aggHistory: TFObject<Array<SecurityAggItem>> = null;                // Last 10 data points of Polgyon Agg data for every timeframe, in desc order
+
+  volAggHistory: TFObject<Array<SecurityVolAggItem>> = null;          // Last 10 data points of (vw, v) aggs data for today for every timeframe, in desc order. There's no time gap in this array. This includes current volAggStatus value.
   volAggStatus: TFObject<SecurityVolAggStatus> = null;                // status data for vol agg calculation
   volAvgData: {
     [minute: number]: TFObject<number>
   } = null;                                                           // Last 30 days volume average data for each minute of the day for each timeframe window
   splitHistory: Array<any> = null;        // Last 30 day stock split history
 
-  tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;        // status data for trade count calculation
-  tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;  // Last 10 data points for every timeframe except 1min and 5 min, In descending Order
+  tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;            // status data for trade count calculation
+  tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;    // Last 10 data points for every timeframe except 1min and 5 min, in desc order. There's no time gap in this array. This doesn't include current tradeCountStatus value.
 
   constructor(
     symbol: string,
@@ -301,8 +302,12 @@ class Security {
       this.vw1MHistory = [];
       this.vw1WHistory = [];
 
-      // Get last 6 months
-      const from_date = moment().tz('America/New_York').subtract(6, 'months').format('YYYY-MM-DD'); // 6 months before
+      let tradeCount1W = 0;
+      let tradeCount1M = 0;
+
+      // Get last 1 month data
+      // Change this to 6 months if we need v6MHistory for UVol calculation in this datasource instance
+      const from_date = moment().tz('America/New_York').subtract(1, 'month').format('YYYY-MM-DD');  // 1 month before
       const to_date = moment().tz('America/New_York').format('YYYY-MM-DD')                          // current day
       const tickers = await getSnapshotBars({
         symbol: this.symbol,
@@ -313,29 +318,40 @@ class Security {
         sort: 'desc'
       })
       // console.log("Fetched Agg history data:", this.symbol);
+      const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      const timeframeWindowStart1M = moment().tz('America/New_York').set('date', 1).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      const timeframeWindowStart1W = moment().tz('America/New_York').set('day', 0).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       if (Array.isArray(tickers)) {
-        const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
-        const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
         for (const ticker of tickers) {
           const t = moment(ticker.t);
           // this.v6MHistory.push({
           //   v: ticker.v,
           //   t: ticker.t
           // })
-          if (t.isAfter(t1Mago)) {
+          if (t.isSameOrAfter(t1Mago)) {
             this.last1MHistory.push({
               c: ticker.c,
               t: ticker.t
             });
+            this.vw1MHistory.push(ticker.vw);
           }
-          if (t.isAfter(t1Mago)) {
-            this.vw1MHistory.push(ticker.vw)
+          if (t.isSameOrAfter(t1Wago)) {
+            this.vw1WHistory.push(ticker.vw);
           }
-          if (t.isAfter(t1Wago)) {
-            this.vw1WHistory.push(ticker.vw)
+          if (t.isSameOrAfter(timeframeWindowStart1M)) {
+            tradeCount1M += ticker.n;
+          }
+          if (t.isSameOrAfter(timeframeWindowStart1W)) {
+            tradeCount1W += ticker.n;
           }
         }
       }
+
+      this.tradeCountStatus['1w'].cnt = tradeCount1W;
+      this.tradeCountStatus['1w'].t = timeframeWindowStart1W.unix() * 1000;
+      this.tradeCountStatus['1mo'].cnt = tradeCount1M;
+      this.tradeCountStatus['1mo'].t = timeframeWindowStart1M.unix() * 1000;
     } catch (e) {
       console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
     }
@@ -474,10 +490,11 @@ class Security {
   }
 
   onReceiveTrade(trade: TradePrice) {
+    const now = trade.timestamp;
+
     // Persist trade in lastHistory
     try {
       let shouldeOverride = false;
-      const now = trade.timestamp;
       if (!Array.isArray(this.lastHistory)) {
         this.lastHistory = [];
       }
@@ -511,24 +528,62 @@ class Security {
     } catch (e) {}
 
     // Process trade count handling
-    // try {
-    //   // Calculate daily trade count for each timeframe
-    //   const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
-    //   for (const tf of timeframes) {
-    //     const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, now).getTime();
-    //     if (!this.dailyTrade[tf]) {
-    //       this.dailyTrade[tf] = {
-    //         cnt: 0,
-    //         t: timeframeWindowStartingPoint
-    //       } as SecurityTradeCountStatus;
-    //     }
-    //     if (this.dailyTrade[tf].t < timeframeWindowStartingPoint) {
-    //       this.dailyTrade[tf].t = timeframeWindowStartingPoint;
-    //       this.dailyTrade[tf].cnt = 0;
-    //     }
-    //     this.dailyTrade[tf].cnt ++;
-    //   }
-    // } catch (e) {}
+    try {
+      // Calculate daily trade count for each timeframe
+      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+      const tfMinutes = {
+        '1m': 1,
+        '5m': 5,
+        '15m': 15,
+        '30m': 30,
+        '1h': 60,
+        '2h': 120,
+        '4h': 240,
+        '1d': 960
+      }
+      for (const tf of timeframes) {
+        const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, now);
+        // Initialize if the status value is not set
+        if (!this.tradeCountStatus[tf]) {
+          this.tradeCountStatus[tf] = {
+            cnt: 0,
+            t: timeframeWindowStartingPoint.getTime()
+          } as SecurityTradeCountStatus;
+        }
+        // If the timestamp of status value is less than current timeframe window starting point, it means a new timeframe window has started.
+        // It means current status value is for old timeframe window and it needs to be persisted if it's 1 or 5 minute timeframe, or just ignore otherwise.
+        if (this.tradeCountStatus[tf].t < timeframeWindowStartingPoint.getTime()) {
+          if (tf === '1m' || tf === '5m') {
+            // Persist current status value and fill the time gap with 0.
+            if (!Array.isArray(this.tradeCountHistory[tf])) {
+              this.tradeCountHistory[tf] = [];
+            }
+            const timeWindowStart = moment(new Date(this.tradeCountStatus[tf].t));
+            while (timeWindowStart.isBefore(timeframeWindowStartingPoint)) {
+              this.tradeCountHistory[tf].unshift(this.tradeCountStatus[tf]);
+              timeWindowStart.add(tfMinutes[tf], 'minute');
+              this.tradeCountStatus[tf] = {
+                cnt: 0,
+                t: timeWindowStart.unix() * 1000
+              } as SecurityTradeCountStatus;
+            }
+            this.tradeCountHistory[tf].splice(10);
+          } else {
+            this.tradeCountStatus[tf] = {
+              cnt: 0,
+              t: timeframeWindowStartingPoint.getTime()
+            } as SecurityTradeCountStatus;
+          }
+        }
+        this.tradeCountStatus[tf].cnt ++;
+      }
+      // Always increase trade count by 1 for 1 week and 1 month timeframes
+      for (const tf of ['1w', '1mo']) {
+        if (this.tradeCountStatus[tf]) {
+          this.tradeCountStatus[tf].cnt ++;
+        }
+      }
+    } catch (e) {}
   }
 
   onReceiveAgg(agg: Aggregate) {
@@ -1232,6 +1287,32 @@ class Security {
       pt ++;
     }
 
+    return res;
+  }
+
+  getTradeCount(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      let count = 0;
+      if (this.tradeCountStatus[tf]) {
+        if (tf === '1w' || tf === '1mo') {
+          // If it's 1 week or 1 month, we don't need to check the timestamp of this status count value. It's always valid.
+          count = this.tradeCountStatus[tf].cnt;
+        } else {
+          // If it's under 1 day tiemframe, then the status count value is value only when the timestamp of the value matches current timeframe window starting point.
+          // If it doesn't match, then it means there were no trades during current timeframe window, so result should be 0.
+          const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, new Date());
+          if (this.tradeCountStatus[tf].t == timeframeWindowStartingPoint.getTime()) {
+            count = this.tradeCountStatus[tf].cnt;
+          }
+        }
+      }
+      res.push(count);
+    }
+    if (timeframe) {
+      return res[0];
+    }
     return res;
   }
 

@@ -756,7 +756,8 @@ class Server {
         h: !!security.halt,                                          // is Halt
         lht: security.lastHaltAt,                                    // last halt timestamp
         ud: security.luld ? [security.luld.up, security.luld.down] : null,    // LULD
-        // o: this.securityDatastore.hasOptions(security.symbol)
+        // o: this.securityDatastore.hasOptions(security.symbol),
+        tc: security.getTradeCount(timeframe),                        // trade count
       }
     }));
 
