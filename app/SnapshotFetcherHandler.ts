@@ -7,7 +7,7 @@ import { getSnapshotTickers, getSnapshotBars } from "./Api";
 
 import SqueezeRecorder = require("./SqueezeRecorder");
 import SuperTrendRecorder = require("./SuperTrendRecorder");
-import MoneyFlowRecorder = require("./MoneyFlowRecorder");
+import AggHistoryRecorder = require("./AggHistoryRecorder");
 import VwapRecorder = require("./VwapRecorder");
 
 class SnapshotFetcherHandler {
@@ -193,5 +193,5 @@ class SnapshotFetcherHandler {
 const handler = new SnapshotFetcherHandler();
 handler.subscribe(new SqueezeRecorder());
 handler.subscribe(new SuperTrendRecorder());
-handler.subscribe(new MoneyFlowRecorder());
+handler.subscribe(new AggHistoryRecorder());
 handler.subscribe(new VwapRecorder());

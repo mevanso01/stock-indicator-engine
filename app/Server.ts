@@ -148,7 +148,7 @@ class Server {
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
         delete item['vw1WHistory'];
-        delete item['moneyFlowHistory'];
+        delete item['aggHistory'];
         delete item['splitHistory'];
         securities.push(item);
       });
@@ -170,7 +170,7 @@ class Server {
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
         delete item['vw1WHistory'];
-        delete item['moneyFlowHistory'];
+        delete item['aggHistory'];
         delete item['splitHistory'];
         securities.push(item);
       });
@@ -230,7 +230,7 @@ class Server {
       delete obj['v6MHistory'];
       delete obj['vw1MHistory'];
       delete obj['vw1WHistory'];
-      delete obj['moneyFlowHistory'];
+      delete obj['aggHistory'];
       res.send(obj)
     });
 
@@ -252,7 +252,7 @@ class Server {
         success: false
       }
       const security = this.securityDatastore.getSecurity(req.params.symbol);
-      if (security && security.moneyFlowHistory) {
+      if (security && security.aggHistory) {
         response.success = true;
         response['data'] = security.getMoneyFlowExtraData(true);
       }
@@ -265,7 +265,7 @@ class Server {
         success: false
       }
       const security = this.securityDatastore.getSecurity(req.params.symbol);
-      if (security && security.moneyFlowHistory) {
+      if (security && security.aggHistory) {
         response.success = true;
         response['data'] = security.getMoneyFlowExtraData();
       }

@@ -11,6 +11,7 @@ import { getSnapshotBars, getStockSplit } from '../app/Api'
 import { TFObject } from "./TFObject";
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
+import { SecurityAggItem } from './SecurityAggItem';
 import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased } from '../utils/Helper';
 
 class Security {
@@ -34,7 +35,6 @@ class Security {
   dollar_dist = 0;
   yearHigh: number = null;
   yearLow: number = null;
-  dailyTrade: TFObject<SecurityTradeCountStatus> = null;
   dailyHigh: number = null;
   dailyLow: number = null;
   latestHigh: Trade = null;
@@ -76,13 +76,16 @@ class Security {
   vw1MHistory: Array<number> = null;             // last 1 month vw history
   vw1WHistory: Array<number> = null;             // last 1 week vw history
 
-  moneyFlowHistory: TFObject<Array<SecurityVolAggItem>> = null;       // Last 10 data points(vw, v) for every timeframe, In descending Order
+  aggHistory: TFObject<Array<SecurityAggItem>> = null;       // Last 10 data points(vw, v) for every timeframe, In descending Order
   volAggHistory: TFObject<Array<SecurityVolAggItem>> = null;          // (vw, v) aggs data for today for every timeframe, In decending Order
   volAggStatus: TFObject<SecurityVolAggStatus> = null;                // status data for vol agg calculation
   volAvgData: {
     [minute: number]: TFObject<number>
   } = null;                                                           // Last 30 days volume average data for each minute of the day for each timeframe window
   splitHistory: Array<any> = null;        // Last 30 day stock split history
+
+  tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;        // status data for trade count calculation
+  tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;  // Last 10 data points for every timeframe except 1min and 5 min, In descending Order
 
   constructor(
     symbol: string,
@@ -148,18 +151,6 @@ class Security {
     this.sic_code = sic_code;
     this.sic_desc = sic_desc;
     this.list_date = list_date;
-    this.dailyTrade = {
-      '1m': null,
-      '5m': null,
-      '15m': null,
-      '30m': null,
-      '1h': null,
-      '2h': null,
-      '4h': null,
-      '1d': null,
-      '1w': null,
-      '1mo': null
-    };
     this.VWAP = {
       '1m': 0,
       '5m': 0,
@@ -220,7 +211,7 @@ class Security {
       '1w': [],
       '1mo': []
     };
-    this.moneyFlowHistory = {
+    this.aggHistory = {
       '1m': [],                         // values are never filled
       '5m': [],                         // values are never filled
       '15m': [],
@@ -258,6 +249,31 @@ class Security {
     }
     this.volAvgData = {};
     this.splitHistory = [];
+
+    this.tradeCountStatus = {
+      '1m': null,
+      '5m': null,
+      '15m': null,
+      '30m': null,
+      '1h': null,
+      '2h': null,
+      '4h': null,
+      '1d': null,
+      '1w': null,
+      '1mo': null
+    };
+    this.tradeCountHistory = {
+      '1m': null,
+      '5m': null,
+      '15m': null,
+      '30m': null,
+      '1h': null,
+      '2h': null,
+      '4h': null,
+      '1d': null,
+      '1w': null,
+      '1mo': null
+    };
 
     if (this.exchange == "nasdaq") {
       this.indices.push(this.exchange);
@@ -459,58 +475,64 @@ class Security {
 
   onReceiveTrade(trade: TradePrice) {
     // Persist trade in lastHistory
-    let shouldeOverride = false;
-    const now = trade.timestamp;
-    if (!Array.isArray(this.lastHistory)) {
-      this.lastHistory = [];
-    }
-    if (this.lastHistory.length) {
-      const lastTimestamp = this.lastHistory[this.lastHistory.length - 1].time;
-      if (now.getMinutes() == lastTimestamp.getMinutes() && now.getTime() - lastTimestamp.getTime() <= 60 * 1000) {
-        shouldeOverride = true;
+    try {
+      let shouldeOverride = false;
+      const now = trade.timestamp;
+      if (!Array.isArray(this.lastHistory)) {
+        this.lastHistory = [];
       }
-    }
-    if (shouldeOverride) {
-      this.lastHistory.pop();
-    }
-    this.lastHistory.push({
-      price: trade.price,
-      time: now,
-      latestHigh: null,
-      latestLow: null,
-      highCount: 0,
-      lowCount: 0
-    })
-    let spliceIndex = 0;
-    for (let i = 2 ; i < this.lastHistory.length ; i ++) {
-      const item = this.lastHistory[i];
-      if (now.getTime() - item.time.getTime() < 4 * 60 * 60 * 1000) {
-        break;
-      } else {
-        spliceIndex = i;
+      if (this.lastHistory.length) {
+        const lastTimestamp = this.lastHistory[this.lastHistory.length - 1].time;
+        if (now.getMinutes() == lastTimestamp.getMinutes() && now.getTime() - lastTimestamp.getTime() <= 60 * 1000) {
+          shouldeOverride = true;
+        }
       }
-    }
-    this.lastHistory.splice(0, spliceIndex);
+      if (shouldeOverride) {
+        this.lastHistory.pop();
+      }
+      this.lastHistory.push({
+        price: trade.price,
+        time: now,
+        latestHigh: null,
+        latestLow: null,
+        highCount: 0,
+        lowCount: 0
+      })
+      let spliceIndex = 0;
+      for (let i = 2 ; i < this.lastHistory.length ; i ++) {
+        const item = this.lastHistory[i];
+        if (now.getTime() - item.time.getTime() < 4 * 60 * 60 * 1000) {
+          break;
+        } else {
+          spliceIndex = i;
+        }
+      }
+      this.lastHistory.splice(0, spliceIndex);
+    } catch (e) {}
 
-    // Calculate daily trade count for each timeframe
-    const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
-    for (const tf of timeframes) {
-      const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, now).getTime();
-      if (!this.dailyTrade[tf]) {
-        this.dailyTrade[tf] = {
-          cnt: 0,
-          t: timeframeWindowStartingPoint
-        } as SecurityTradeCountStatus;
-      }
-      if (this.dailyTrade[tf].t < timeframeWindowStartingPoint) {
-        this.dailyTrade[tf].t = timeframeWindowStartingPoint;
-        this.dailyTrade[tf].cnt = 0;
-      }
-      this.dailyTrade[tf].cnt ++;
-    }
+    // Process trade count handling
+    // try {
+    //   // Calculate daily trade count for each timeframe
+    //   const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+    //   for (const tf of timeframes) {
+    //     const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, now).getTime();
+    //     if (!this.dailyTrade[tf]) {
+    //       this.dailyTrade[tf] = {
+    //         cnt: 0,
+    //         t: timeframeWindowStartingPoint
+    //       } as SecurityTradeCountStatus;
+    //     }
+    //     if (this.dailyTrade[tf].t < timeframeWindowStartingPoint) {
+    //       this.dailyTrade[tf].t = timeframeWindowStartingPoint;
+    //       this.dailyTrade[tf].cnt = 0;
+    //     }
+    //     this.dailyTrade[tf].cnt ++;
+    //   }
+    // } catch (e) {}
   }
 
   onReceiveAgg(agg: Aggregate) {
+    // Process accumulated Volume handling
     const timeframesForAM = ['15m', '30m', '1h', '2h', '4h', '1d'];
     const timeframesForA = ['1m', '5m'];
     // const timeframes = agg.ev === 'AM' ? timeframesForAM : timeframesForA;
@@ -1159,13 +1181,13 @@ class Security {
       return [];
     }
     if (tf === '1d' || tf === '1w' || tf === '1mo') {
-      return this.moneyFlowHistory[tf] || [];
+      return this.aggHistory['1m'] || [];
     }
 
     const volAggHistory: Array<SecurityVolAggItem> = this.volAggHistory[tf];
 
     if (!Array.isArray(volAggHistory) || volAggHistory.length === 0) {
-      return this.moneyFlowHistory[tf] || [];
+      return this.aggHistory[tf] || [];
     }
 
     const volAggHistoryGap: Array<SecurityVolAggItem> = [];
@@ -1191,7 +1213,7 @@ class Security {
       timeWindowStart.add(tfMinutes[tf], 'minute');
     }
 
-    const res = [
+    const res: Array<SecurityVolAggItem> = [
       ...volAggHistoryGap,
       ...volAggHistory
     ];
@@ -1200,13 +1222,13 @@ class Security {
     let pt = 0;
     while (res.length < 10) {
       const lastItem = res[res.length - 1]
-      while (pt < this.moneyFlowHistory[tf].length && this.moneyFlowHistory[tf][pt].t >= lastItem.t) {
+      while (pt < this.aggHistory[tf].length && this.aggHistory[tf][pt].t >= lastItem.t) {
         pt ++;
       }
-      if (!this.moneyFlowHistory[tf][pt]) {
+      if (!this.aggHistory[tf][pt]) {
         break;
       }
-      res.push(this.moneyFlowHistory[tf][pt])
+      res.push(this.aggHistory[tf][pt])
       pt ++;
     }
 
