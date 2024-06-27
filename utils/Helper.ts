@@ -56,15 +56,17 @@ export function getMinuteOffsetESTBased(timestamp) {
  *  timeframe: 1h,   then Result is '2024/06/14 07:00:00 AM ET'
  *  timeframe: 2h,   then Result is '2024/06/14 06:00:00 AM ET'
  *  timeframe: 4h,   then Result is '2024/06/14 04:00:00 AM ET'
- *  timeframe: 1d,  then Result is '2024/06/14 04:00:00 AM ET'
+ *  timeframe: 1d,  then Result is '2024/06/14 04:00:00 AM ET' if dayOpenZero is false
+ *                                 '2024/06/14 00:00:00 AM ET' if dayOpenZero is true
  *  timeframe: 1w,   then Result is '2024/06/11 07:28:20 AM ET'
  *  timeframe: 1mo,   then Result is '2024/06/07 07:28:20 AM ET'
  * 
  * @param {string} timeframe '1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'
  * @param {*} tfStartedAt Starting date for calculation. Only valid for '1w' and '1mo' timeframes
+ * @param {boolean} dayOpenZero If true, 1day timeframe will be 00:00AM instead of 04:00AM
  * @returns Date object
  */
-export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt, now: Date): Date {
+export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt, dayOpenZero: boolean, now: Date): Date {
   const tfInfo = {
     '1m': 1,
     '5m': 5,
@@ -91,11 +93,19 @@ export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt,
     }
     return res.toDate();
   }
-  if (timeframe === '1d') return dayStart.toDate();
+  if (timeframe === '1d') {
+    if (dayOpenZero) {
+      dayStart.set('hour', 0);
+    }
+    return dayStart.toDate();
+  }
   if (!tfInfo.hasOwnProperty(timeframe)) return null;
 
   const diff = Math.floor(parseInt(moment.duration(moment(now).diff(dayStart)).asMinutes().toString()) / tfInfo[timeframe]);
   res = moment(dayStart).add(diff * tfInfo[timeframe], 'minutes');
-  if (res.isAfter(dayEnd)) res = dayEnd;
+  if (res.isSameOrAfter(dayEnd)) {
+    res = dayEnd;
+    res.subtract(tfInfo[timeframe], 'minutes');
+  };
   return res.toDate();
 }

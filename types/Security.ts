@@ -529,54 +529,17 @@ class Security {
 
     // Process trade count handling
     try {
-      // Calculate daily trade count for each timeframe
+      // Update trade count status and History for each timeframe
+      this.updateTradeCountHistory(now);
+
+      // Increase trade count by 1 for each timeframe
       const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
-      const tfMinutes = {
-        '1m': 1,
-        '5m': 5,
-        '15m': 15,
-        '30m': 30,
-        '1h': 60,
-        '2h': 120,
-        '4h': 240,
-        '1d': 960
-      }
       for (const tf of timeframes) {
-        const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, now);
-        // Initialize if the status value is not set
-        if (!this.tradeCountStatus[tf]) {
-          this.tradeCountStatus[tf] = {
-            cnt: 0,
-            t: timeframeWindowStartingPoint.getTime()
-          } as SecurityTradeCountStatus;
+        if (this.tradeCountStatus[tf]) {
+          this.tradeCountStatus[tf].cnt ++;
         }
-        // If the timestamp of status value is less than current timeframe window starting point, it means a new timeframe window has started.
-        // It means current status value is for old timeframe window and it needs to be persisted if it's 1 or 5 minute timeframe, or just ignore otherwise.
-        if (this.tradeCountStatus[tf].t < timeframeWindowStartingPoint.getTime()) {
-          if (tf === '1m' || tf === '5m') {
-            // Persist current status value and fill the time gap with 0.
-            if (!Array.isArray(this.tradeCountHistory[tf])) {
-              this.tradeCountHistory[tf] = [];
-            }
-            const timeWindowStart = moment(new Date(this.tradeCountStatus[tf].t));
-            while (timeWindowStart.isBefore(timeframeWindowStartingPoint)) {
-              this.tradeCountHistory[tf].unshift(this.tradeCountStatus[tf]);
-              timeWindowStart.add(tfMinutes[tf], 'minute');
-              this.tradeCountStatus[tf] = {
-                cnt: 0,
-                t: timeWindowStart.unix() * 1000
-              } as SecurityTradeCountStatus;
-            }
-            this.tradeCountHistory[tf].splice(10);
-          } else {
-            this.tradeCountStatus[tf] = {
-              cnt: 0,
-              t: timeframeWindowStartingPoint.getTime()
-            } as SecurityTradeCountStatus;
-          }
-        }
-        this.tradeCountStatus[tf].cnt ++;
       }
+
       // Always increase trade count by 1 for 1 week and 1 month timeframes
       for (const tf of ['1w', '1mo']) {
         if (this.tradeCountStatus[tf]) {
@@ -1292,6 +1255,7 @@ class Security {
 
   getTradeCount(timeframe = null) {
     const res = [];
+    const now = new Date();
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       let count = 0;
@@ -1300,9 +1264,9 @@ class Security {
           // If it's 1 week or 1 month, we don't need to check the timestamp of this status count value. It's always valid.
           count = this.tradeCountStatus[tf].cnt;
         } else {
-          // If it's under 1 day tiemframe, then the status count value is value only when the timestamp of the value matches current timeframe window starting point.
+          // If it's under 1 day timeframe, then the status count value is value only when the timestamp of the value matches current timeframe window starting point.
           // If it doesn't match, then it means there were no trades during current timeframe window, so result should be 0.
-          const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, new Date());
+          const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, true, now);
           if (this.tradeCountStatus[tf].t == timeframeWindowStartingPoint.getTime()) {
             count = this.tradeCountStatus[tf].cnt;
           }
@@ -1316,6 +1280,113 @@ class Security {
     return res;
   }
 
+  getTradeCountExtraData(timeframe = null): TFObject<Array<SecurityTradeCountStatus>> | Array<SecurityTradeCountStatus> {
+    const res: TFObject<Array<SecurityTradeCountStatus>> = {
+      '1m': [],
+      '5m': [],
+      '15m': [],
+      '30m': [],
+      '1h': [],
+      '2h': [],
+      '4h': [],
+      '1d': [],
+      '1w': [],
+      '1mo': []
+    };
+    const now = new Date();
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      if (tf === '1m' || tf === '5m') {
+        // For 1 min and 5 min timeframes, count status history is stored in tradeCountHistory so we use it along with tradeCountStatus.
+        this.updateTradeCountHistory(now);
+        if (Array.isArray(this.tradeCountHistory[tf])) {
+          res[tf] = this.tradeCountHistory[tf];
+        } else {
+          res[tf] = [];
+        }
+        // Use tradeCountStatus value as it's of the latest timeframe window and it's not included in tradeCountHistory
+        if (!res[tf].length || res[tf][0].t < this.tradeCountStatus[tf].t) {
+          res[tf] = [
+            this.tradeCountStatus[tf],
+            ...res[tf]
+          ];
+        }
+        res[tf].slice(10);
+      } else {
+        // For the timeframes other than 1 min and 5min, we use aggHistory and tradeCountStatus
+        if (Array.isArray(this.aggHistory[tf])) {
+          res[tf] = this.aggHistory[tf].map((item: SecurityAggItem) => ({
+            cnt: item.n,
+            t: item.t
+          } as SecurityTradeCountStatus));
+        } else {
+          res[tf] = [];
+        }
+        // Use tradeCountStatus value as it's of the latest timeframe window
+        if (!res[tf].length || res[tf][0].t < this.tradeCountStatus[tf].t) {
+          res[tf].unshift(this.tradeCountStatus[tf]);
+        } else {
+          res[tf][0] = this.tradeCountStatus[tf];
+        }
+        res[tf].slice(10);
+      }
+    }
+    if (timeframe) {
+      return res[timeframe];
+    }
+    return res;
+  }
+
+  updateTradeCountHistory(now: Date) {
+    // Calculate daily trade count for each timeframe
+    const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+    const tfMinutes = {
+      '1m': 1,
+      '5m': 5,
+      '15m': 15,
+      '30m': 30,
+      '1h': 60,
+      '2h': 120,
+      '4h': 240,
+      '1d': 960
+    }
+    for (const tf of timeframes) {
+      const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, true, now);
+      // Initialize if the status value is not set
+      if (!this.tradeCountStatus[tf]) {
+        this.tradeCountStatus[tf] = {
+          cnt: 0,
+          t: timeframeWindowStartingPoint.getTime()
+        } as SecurityTradeCountStatus;
+      }
+      // If the timestamp of status value is less than current timeframe window starting point, it means a new timeframe window has started.
+      // It means current status value is for old timeframe window and it needs to be persisted if it's 1 or 5 minute timeframe, or just ignore otherwise.
+      if (this.tradeCountStatus[tf].t < timeframeWindowStartingPoint.getTime()) {
+        if (tf === '1m' || tf === '5m') {
+          // Persist current status value and fill the time gap with 0.
+          if (!Array.isArray(this.tradeCountHistory[tf])) {
+            this.tradeCountHistory[tf] = [];
+          }
+          const timeWindowStart = moment(new Date(this.tradeCountStatus[tf].t));
+          while (timeWindowStart.isBefore(timeframeWindowStartingPoint)) {
+            this.tradeCountHistory[tf].unshift(this.tradeCountStatus[tf]);
+            timeWindowStart.add(tfMinutes[tf], 'minute');
+            this.tradeCountStatus[tf] = {
+              cnt: 0,
+              t: timeWindowStart.unix() * 1000
+            } as SecurityTradeCountStatus;
+          }
+          this.tradeCountHistory[tf].splice(10);
+        } else {
+          this.tradeCountStatus[tf] = {
+            cnt: 0,
+            t: timeframeWindowStartingPoint.getTime()
+          } as SecurityTradeCountStatus;
+        }
+      }
+    }
+  }
+  
   // For example: In a 2-for-1 split, split_from would be 1.
   //              In a 2-for-1 split, split_to would be 2.
   //              2-for-1 would make price from $100 to $50

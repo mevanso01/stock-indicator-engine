@@ -272,6 +272,20 @@ class Server {
       res.send(response);
     });
 
+    this.app.get('/api/trade-count/:symbol/:timeframe', (req, res) => {
+      const { symbol, timeframe } = req.params;
+      console.info('GET symbol trade count:', symbol, timeframe);
+      const response = {
+        success: false
+      }
+      const security = this.securityDatastore.getSecurity(req.params.symbol);
+      if (security) {
+        response.success = true;
+        response['data'] = security.getTradeCountExtraData(timeframe);
+      }
+      res.send(response);
+    });
+
     // TEST API to check agg saving
     this.app.post('/api/test_agg', (req, res) => {
       console.info('Test Create Agg:', req.body)
