@@ -1203,7 +1203,7 @@ class Security {
       return [];
     }
     if (tf === '1d' || tf === '1w' || tf === '1mo') {
-      return this.aggHistory['1m'] || [];
+      return this.aggHistory[tf] || [];
     }
 
     const volAggHistory: Array<SecurityVolAggItem> = this.volAggHistory[tf];
