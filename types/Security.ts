@@ -322,6 +322,7 @@ class Security {
       const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const timeframeWindowStart1M = moment().tz('America/New_York').set('date', 1).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const timeframeWindowStart1W = moment().tz('America/New_York').set('day', 0).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      const timeframeWindowStart1D = moment().tz('America/New_York').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       if (Array.isArray(tickers)) {
         for (const ticker of tickers) {
           const t = moment(ticker.t);
@@ -345,13 +346,23 @@ class Security {
           if (t.isSameOrAfter(timeframeWindowStart1W)) {
             tradeCount1W += ticker.n;
           }
+          if (t.isSameOrAfter(timeframeWindowStart1D)) {
+            this.tradeCountStatus['1d'] = {
+              cnt: ticker.n,
+              t: timeframeWindowStart1D.unix() * 1000
+            } as SecurityTradeCountStatus;
+          }
         }
       }
 
-      this.tradeCountStatus['1w'].cnt = tradeCount1W;
-      this.tradeCountStatus['1w'].t = timeframeWindowStart1W.unix() * 1000;
-      this.tradeCountStatus['1mo'].cnt = tradeCount1M;
-      this.tradeCountStatus['1mo'].t = timeframeWindowStart1M.unix() * 1000;
+      this.tradeCountStatus['1w'] = {
+        cnt: tradeCount1W,
+        t: timeframeWindowStart1W.unix() * 1000
+      } as SecurityTradeCountStatus;
+      this.tradeCountStatus['1mo'] = {
+        cnt: tradeCount1M,
+        t: timeframeWindowStart1M.unix() * 1000
+      } as SecurityTradeCountStatus;
     } catch (e) {
       console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
     }
@@ -533,15 +544,8 @@ class Security {
       this.updateTradeCountHistory(now);
 
       // Increase trade count by 1 for each timeframe
-      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
       for (const tf of timeframes) {
-        if (this.tradeCountStatus[tf]) {
-          this.tradeCountStatus[tf].cnt ++;
-        }
-      }
-
-      // Always increase trade count by 1 for 1 week and 1 month timeframes
-      for (const tf of ['1w', '1mo']) {
         if (this.tradeCountStatus[tf]) {
           this.tradeCountStatus[tf].cnt ++;
         }
@@ -1293,12 +1297,15 @@ class Security {
       '1w': [],
       '1mo': []
     };
+
     const now = new Date();
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+
+    this.updateTradeCountHistory(now);
+
     for (const tf of timeframes) {
       if (tf === '1m' || tf === '5m') {
         // For 1 min and 5 min timeframes, count status history is stored in tradeCountHistory so we use it along with tradeCountStatus.
-        this.updateTradeCountHistory(now);
         if (Array.isArray(this.tradeCountHistory[tf])) {
           res[tf] = this.tradeCountHistory[tf];
         } else {
@@ -1385,8 +1392,23 @@ class Security {
         }
       }
     }
+
+    if (!this.tradeCountStatus['1w']) {
+      const timeframeWindowStart1W = moment().tz('America/New_York').set('day', 0).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      this.tradeCountStatus['1w'] = {
+        cnt: 0,
+        t: timeframeWindowStart1W.unix() * 1000
+      } as SecurityTradeCountStatus;
+    }
+    if (!this.tradeCountStatus['1mo']) {
+      const timeframeWindowStart1M = moment().tz('America/New_York').set('date', 1).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      this.tradeCountStatus['1mo'] = {
+        cnt: 0,
+        t: timeframeWindowStart1M.unix() * 1000
+      } as SecurityTradeCountStatus;
+    }
   }
-  
+
   // For example: In a 2-for-1 split, split_from would be 1.
   //              In a 2-for-1 split, split_to would be 2.
   //              2-for-1 would make price from $100 to $50
