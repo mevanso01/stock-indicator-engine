@@ -620,6 +620,13 @@ class Server {
       if ((!Array.isArray(trade.c) || !trade.c.includes(37)) && trade.s >= 100) {
         trades.push(trade);
       }
+
+      // Call Security.onReceiveTradeUnfiltered explicitly for "trades" counting
+      const tradePrice = new TradePrice(trade.sym, trade.p, null, trade.t);
+      const security = this.securityDatastore.getSecurity(tradePrice.symbol);
+      if (security) {
+        security.onReceiveTradeUnfiltered(tradePrice);
+      }
     });
 
     // // TEST trade to test alerts

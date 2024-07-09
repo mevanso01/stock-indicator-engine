@@ -537,6 +537,10 @@ class Security {
       }
       this.lastHistory.splice(0, spliceIndex);
     } catch (e) {}
+  }
+
+  onReceiveTradeUnfiltered(trade: TradePrice) {
+    const now = trade.timestamp;
 
     // Process trade count handling
     try {
