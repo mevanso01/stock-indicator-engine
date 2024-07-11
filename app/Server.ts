@@ -601,6 +601,12 @@ class Server {
           z: 1 
         }
        */
+
+      // Filter out x: 4 trades
+      if (trade?.x == 4) {
+        return;
+      }
+
       // https://polygon.io/glossary/us/stocks/conditions-indicators
       // https://www.polygon.io/glossary/us/stocks/trade-conditions
       if ((!Array.isArray(trade.c) || !trade.c.includes(37)) && trade.s >= 100) {
