@@ -616,6 +616,13 @@ class Server {
         }
        */
 
+      // Call Security.onReceiveTradeUnfiltered explicitly for "trades" counting
+      const tradePrice = new TradePrice(trade.sym, trade.p, null, trade.t);
+      const security = this.securityDatastore.getSecurity(tradePrice.symbol);
+      if (security) {
+        security.onReceiveTradeUnfiltered(tradePrice);
+      }
+
       // Filter out x: 4 trades
       if (trade?.x == 4) {
         return;
@@ -625,13 +632,6 @@ class Server {
       // https://www.polygon.io/glossary/us/stocks/trade-conditions
       if ((!Array.isArray(trade.c) || !trade.c.includes(37)) && trade.s >= 100) {
         trades.push(trade);
-      }
-
-      // Call Security.onReceiveTradeUnfiltered explicitly for "trades" counting
-      const tradePrice = new TradePrice(trade.sym, trade.p, null, trade.t);
-      const security = this.securityDatastore.getSecurity(tradePrice.symbol);
-      if (security) {
-        security.onReceiveTradeUnfiltered(tradePrice);
       }
     });
 
