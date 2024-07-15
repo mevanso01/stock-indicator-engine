@@ -34,6 +34,7 @@ export default class Polygon extends EventEmitter {
 		})
 		this.socket.on('connect', () => {
 			this.status = 'success'
+			this.emit('Status', this.status);
 			console.info('Connected to the shared data source:', SHARED_DATA_SOURCE);
 			console.info('Emit Shared Secret:', SHARED_DATA_SOURCE_SECRET)
 			this.socket.emit('auth', SHARED_DATA_SOURCE_SECRET)
@@ -48,11 +49,13 @@ export default class Polygon extends EventEmitter {
 		this.socket.on('connect_error', (e) => {
 			this.socket.io.opts.transports = ["polling", "websocket"];
 			this.status = 'error'
+			this.emit('Status', this.status);
 			console.info('Socket Error:', e)
 		})
 
 		this.socket.on('disconnect', () => {
 			this.status = 'disconnected'
+			this.emit('Status', this.status);
 			console.info('Socket Disconnected:')
 			setTimeout(() => {
 				if (this.status === 'disconnected') { // force connect again
@@ -82,7 +85,9 @@ export default class Polygon extends EventEmitter {
 		})
 
 		this.subscriptions = []
+
 		this.status = 'init'
+		this.emit('Status', this.status);
 	}
 
 	getStatus() {
@@ -97,6 +102,7 @@ export default class Polygon extends EventEmitter {
 
 	onError(e) {
 		this.status = 'error' + e.toString()
+		this.emit('Status', this.status);
 		console.log('Error:', e)
 	}
 
@@ -108,6 +114,7 @@ export default class Polygon extends EventEmitter {
 				data.map((msg) => {
 					if (msg.ev === 'status') {
 						this.status = msg.status
+						this.emit('Status', this.status);
 						console.log('Status Update:', msg)
 					}
 					// console.info('Emit:', msg.ev, msg)
