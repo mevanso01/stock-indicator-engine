@@ -573,6 +573,9 @@ class Server {
     console.log('STARTED LISTENING POLYGON');
 
     let trades: Array<any> = [];
+    let tradeCount: {
+      [sym: string]: number
+    } = {};
 
     setInterval(() => {
       const uniqTrades = uniqBy(trades, t => [t.sym, t.p].join());
@@ -586,6 +589,17 @@ class Server {
 
       trades = [];
     }, 1000);
+
+    setInterval(() => {
+      for (const sym in tradeCount) {
+        const security = this.securityDatastore.getSecurity(sym);
+        if (security) {
+          security.onReceiveTradeUnfiltered(tradeCount[sym]);
+        }
+      }
+
+      tradeCount = {};
+    }, 5000);
 
     const handleTradeMessage = (trade) => {
       /**
@@ -601,12 +615,11 @@ class Server {
         }
        */
 
-      // Call Security.onReceiveTradeUnfiltered explicitly for "trades" counting
-      const tradePrice = new TradePrice(trade.sym, trade.p, null, trade.t);
-      const security = this.securityDatastore.getSecurity(tradePrice.symbol);
-      if (security) {
-        security.onReceiveTradeUnfiltered(tradePrice);
+      // Buffer trade count values
+      if (!tradeCount[trade.sym]) {
+        tradeCount[trade.sym] = 0;
       }
+      tradeCount[trade.sym] ++;
 
       // Filter out x: 4 trades
       if (trade?.x == 4) {

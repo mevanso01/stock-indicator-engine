@@ -539,8 +539,8 @@ class Security {
     } catch (e) {}
   }
 
-  onReceiveTradeUnfiltered(trade: TradePrice) {
-    const now = trade.timestamp;
+  onReceiveTradeUnfiltered(count: number) {
+    const now = new Date();
 
     // Process trade count handling
     try {
@@ -551,7 +551,7 @@ class Security {
       const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
       for (const tf of timeframes) {
         if (this.tradeCountStatus[tf]) {
-          this.tradeCountStatus[tf].cnt ++;
+          this.tradeCountStatus[tf].cnt += count;
         }
       }
     } catch (e) {}
