@@ -32,11 +32,11 @@ import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
+import { PolygonCommand, PolygonEvent } from './PolygonProcessor';
 import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
 
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
-import Polygon from './Polygon';
 import NewsFilterClient from './NewsFilterClient';
 import redisServiceClient from './RedisServiceClient';
 import ActiveTickDoctor = require('./ActiveTickDoctor');
@@ -71,7 +71,7 @@ class Server {
   newsFetcher: NewsFetcher;
   aws;
   activeTickDoctor: ActiveTickDoctor;
-  polygonClient: Polygon;
+  polygonClient: ChildProcess = null;
   newsFilterClient: NewsFilterClient;
   st: Stream.Transform; // Process T(Trade) event from Polygon
   agStream: Stream.Transform; // Process AM(Aggregate) event 
@@ -80,6 +80,7 @@ class Server {
   haltLULDStream: Stream.Transform;   // Process Alpaca Halt | LULD events
   app: any;
   marketOpen = false;
+  polygonStatus = null;
   indicesFetcher: IndicesFetcher;
   yearHighLowFetcher: YearHighLowFetcher;
   aggFilter: AggFilter;
@@ -96,9 +97,6 @@ class Server {
   constructor(io: socketio.Server, app: any) {
     console.log('Server started ********************************');
     console.log('Number of Cores:', os.cpus().length)
-
-    this.polygonClient = new Polygon();
-    this.polygonClient.subscribe(['T.*'/*, 'AM.*'*/]);
 
     this.app = app;
     this.securityDatastore = new SecurityDatastore();
@@ -118,7 +116,7 @@ class Server {
         res.send({
           cpu_usage: v,
           free_memory,
-          polygon: this.polygonClient.getStatus(),
+          polygon: this.polygonStatus,
           market_open: this.marketOpen,
           polygon_status,
           reset_date: this.resetDate ? this.resetDate.toUTCString() : 'null',
@@ -148,7 +146,7 @@ class Server {
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
         delete item['vw1WHistory'];
-        delete item['moneyFlowHistory'];
+        delete item['aggHistory'];
         delete item['splitHistory'];
         securities.push(item);
       });
@@ -170,7 +168,7 @@ class Server {
         delete item['v6MHistory'];
         delete item['vw1MHistory'];
         delete item['vw1WHistory'];
-        delete item['moneyFlowHistory'];
+        delete item['aggHistory'];
         delete item['splitHistory'];
         securities.push(item);
       });
@@ -230,7 +228,7 @@ class Server {
       delete obj['v6MHistory'];
       delete obj['vw1MHistory'];
       delete obj['vw1WHistory'];
-      delete obj['moneyFlowHistory'];
+      delete obj['aggHistory'];
       res.send(obj)
     });
 
@@ -252,7 +250,7 @@ class Server {
         success: false
       }
       const security = this.securityDatastore.getSecurity(req.params.symbol);
-      if (security && security.moneyFlowHistory) {
+      if (security && security.aggHistory) {
         response.success = true;
         response['data'] = security.getMoneyFlowExtraData(true);
       }
@@ -265,9 +263,23 @@ class Server {
         success: false
       }
       const security = this.securityDatastore.getSecurity(req.params.symbol);
-      if (security && security.moneyFlowHistory) {
+      if (security && security.aggHistory) {
         response.success = true;
         response['data'] = security.getMoneyFlowExtraData();
+      }
+      res.send(response);
+    });
+
+    this.app.get('/api/trade-count/:symbol/:timeframe', (req, res) => {
+      const { symbol, timeframe } = req.params;
+      console.info('GET symbol trade count:', symbol, timeframe);
+      const response = {
+        success: false
+      }
+      const security = this.securityDatastore.getSecurity(req.params.symbol);
+      if (security) {
+        response.success = true;
+        response['data'] = security.getTradeCountExtraData(timeframe);
       }
       res.send(response);
     });
@@ -373,7 +385,10 @@ class Server {
     })
 
     this.app.post('/api/connect', async (req, res) => {
-      this.polygonClient.connect()
+      const command: PolygonCommand = {
+        t: 'Connect'
+      }
+      this.polygonClient && this.polygonClient.send(command);
       res.send({
         status: 'success'
       })
@@ -518,12 +533,6 @@ class Server {
     }
   }
 
-  watchMarketStatus() {
-    marketWatcher.on('market-status', status => {
-      this.marketOpen = status;
-    })
-  }
-
   async init() {
     this.resetDate = new Date()
 
@@ -548,31 +557,25 @@ class Server {
 
     // TODO: seed symbols again using https://polygon.io/docs/#get_v1_meta_symbols__symbol__company_anchor
 
-    this.listenTrade()
-    this.listenAgg()
-    this.listenHalt()
-    this.listenLULD()
+    this.initPolygon();
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
   }
 
-  /** */
-  listenAgg() {
-    const eventHandler = agg => {
-      // console.info('New Aggregate:', agg)
-      if (this.marketOpen) { // receive only market open
-        this.receiveAggregate(Aggregate.create(agg))
-      }
-    }; 
-    // this.polygonClient.on('AM', eventHandler)
-    this.polygonClient.on('A', eventHandler)
+  watchMarketStatus() {
+    marketWatcher.on('market-status', status => {
+      this.marketOpen = status;
+    })
   }
 
-  listenTrade() {
+  initPolygon() {
     console.log('STARTED LISTENING POLYGON');
 
     let trades: Array<any> = [];
+    let tradeCount: {
+      [sym: string]: number
+    } = {};
 
     setInterval(() => {
       const uniqTrades = uniqBy(trades, t => [t.sym, t.p].join());
@@ -587,8 +590,18 @@ class Server {
       trades = [];
     }, 1000);
 
+    setInterval(() => {
+      for (const sym in tradeCount) {
+        const security = this.securityDatastore.getSecurity(sym);
+        if (security) {
+          security.onReceiveTradeUnfiltered(tradeCount[sym]);
+        }
+      }
 
-    this.polygonClient.on('T', trade => {
+      tradeCount = {};
+    }, 5000);
+
+    const handleTradeMessage = (trade) => {
       /**
         { ev: 'T',
           sym: 'KSS',
@@ -602,6 +615,12 @@ class Server {
         }
        */
 
+      // Buffer trade count values
+      if (!tradeCount[trade.sym]) {
+        tradeCount[trade.sym] = 0;
+      }
+      tradeCount[trade.sym] ++;
+
       // Filter out x: 4 trades
       if (trade?.x == 4) {
         return;
@@ -612,24 +631,50 @@ class Server {
       if ((!Array.isArray(trade.c) || !trade.c.includes(37)) && trade.s >= 100) {
         trades.push(trade);
       }
-    });
+    }
 
-    // // TEST trade to test alerts
-    // setInterval(() => {
-    //   const stock = this.securityDatastore.getSecurity('TEST')
-    //   const trade = {
-    //     ev: 'T',
-    //     sym: stock.symbol,
-    //     i: 67401404,
-    //     x: 12,
-    //     p: stock.lastTradePrice + 0.2,
-    //     s: 150,
-    //     c: [14, 41],
-    //     t: new Date().getTime(),
-    //     z: 1
-    //   }
-    //   trades.push(trade)
-    // }, 1000 * 60)
+    const handleAggMessage = (agg) => {
+      if (this.marketOpen) { // receive only market open
+        this.receiveAggregate(Aggregate.create(agg))
+      }
+    }
+
+    const handleHaltMessage = (data) => {
+      this.haltLULDStream.push(new AlpacaHalt(data));
+    }
+
+    const handleLULDMessage = (data) => {
+      this.haltLULDStream.push(new AlpacaLULD(data));
+    }
+
+    const handleStatus = (data) => {
+      this.polygonStatus = data;
+    }
+
+    const forkProcess = () => {
+      this.polygonClient = fork(path.resolve(__dirname, 'PolygonProcessor.js'));
+
+      this.polygonClient.on('exit', () => {
+        this.polygonClient = null;
+        forkProcess();
+      });
+
+      this.polygonClient.on('message', (message: PolygonEvent) => {
+        if (message.t === 'Status') {
+          handleStatus(message.c);
+        } else if (message.t === 'T') {
+          handleTradeMessage(message.c);
+        } else if (message.t === 'A') {
+          handleAggMessage(message.c);
+        } else if (message.t === 'S') {
+          handleHaltMessage(message.c);
+        } else if (message.t === 'L') {
+          handleLULDMessage(message.c);
+        }
+      });
+    }
+
+    forkProcess();
   }
 
   receiveTradeMessage(trade: Trade) {
@@ -664,43 +709,6 @@ class Server {
 
   receiveAggregate(agg: Aggregate) {
     this.agStream.push(agg);
-  }
-
-  listenHalt() {
-    /**
-     * {
-        "T": "s",
-        "S": "AAPL",
-        "sc": "H",
-        "sm": "Trading Halt",
-        "rc": "T12",
-        "rm": "Trading Halted; For information requested by NASDAQ",
-        "t": "2021-02-22T19:15:00Z",
-        "z": "C"
-      }
-     */
-    const eventHandler = data => {
-      this.haltLULDStream.push(new AlpacaHalt(data));
-    };
-    this.polygonClient.on('s', eventHandler)
-  }
-
-  listenLULD() {
-    /**
-     * {
-        "T": "l",
-        "S": "IONM",
-        "u": 3.24,
-        "d": 2.65,
-        "i": "B",
-        "t": "2023-04-06T13:34:45.565004401Z",
-        "z": "C"
-      }
-     */
-    const eventHandler = data => {
-      this.haltLULDStream.push(new AlpacaLULD(data));
-    };
-    this.polygonClient.on('l', eventHandler)
   }
 
   async getDiscoveryData(timeframe = null) {
@@ -762,7 +770,8 @@ class Server {
         h: !!security.halt,                                          // is Halt
         lht: security.lastHaltAt,                                    // last halt timestamp
         ud: security.luld ? [security.luld.up, security.luld.down] : null,    // LULD
-        // o: this.securityDatastore.hasOptions(security.symbol)
+        // o: this.securityDatastore.hasOptions(security.symbol),
+        tc: security.getTradeCount(timeframe),                        // trade count
       }
     }));
 

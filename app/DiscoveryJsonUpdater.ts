@@ -158,7 +158,7 @@ class DiscoveryJsonUpdater {
           };
 
           // Handle array properties
-          const arrayTypeFields = ['p', 'z', 'tr', 'st', 'mf', 'rv'];
+          const arrayTypeFields = ['p', 'z', 'tr', 'st', 'mf', 'rv', 'tc'];
           const arrayToTimeframe = {
             '1m': 8,
             '5m': 9,

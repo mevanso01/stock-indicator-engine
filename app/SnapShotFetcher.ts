@@ -39,9 +39,9 @@ class SnapShotFetcher {
           const { trend } = data;
           security.trend[timeframe] = trend;
           this._securityDatastore.setSecurity(security);
-        } else if (type === 'moneyflow') {
-          const { moneyflow } = data;
-          security.moneyFlowHistory[timeframe] = moneyflow;
+        } else if (type === 'agg') {
+          const { agg } = data;
+          security.aggHistory[timeframe] = agg;
           this._securityDatastore.setSecurity(security);
         } else if (type === 'vwap') {
           const { vwap } = data;

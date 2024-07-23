@@ -1,10 +1,10 @@
 import { EventEmitter } from "stream";
 
 import { checkInvokeCountForTimeframe } from '../utils/Helper';
-import { SecurityVolAggItem } from "../types/SecurityVolAggItem";
+import { SecurityAggItem } from "../types/SecurityAggItem";
 import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
 
-class MoneyFlowRecorder extends EventEmitter implements SnapshotFetchSubscriber {
+class AggHistoryRecorder extends EventEmitter implements SnapshotFetchSubscriber {
 
   constructor() {
     super();
@@ -17,13 +17,13 @@ class MoneyFlowRecorder extends EventEmitter implements SnapshotFetchSubscriber 
 
     try {
       const event: SnapshotDataProcessResult = {
-        type: 'moneyflow',
+        type: 'agg',
         timeframe: timeframe.val,
         data: {
           symbol,
-          moneyflow: (aggs || []).slice(0, 10).map(({v, vw, t}): SecurityVolAggItem => ({
-            v, vw, t
-          } as SecurityVolAggItem ))
+          agg: (aggs || []).slice(0, 10).map(({n, v, vw, t}): SecurityAggItem => ({
+            n, v, vw, t
+          } as SecurityAggItem ))
         }
       }
       this.emit(SnapshotFetchEvent.ProcessCompleteEvent, event);
@@ -37,4 +37,4 @@ class MoneyFlowRecorder extends EventEmitter implements SnapshotFetchSubscriber 
   }
 }
 
-export = MoneyFlowRecorder;
+export = AggHistoryRecorder;

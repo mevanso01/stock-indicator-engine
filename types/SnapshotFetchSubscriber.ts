@@ -14,7 +14,7 @@ export const SnapshotFetchEvent = {
 }
 
 export type SnapshotDataProcessResult = {
-  type: 'squeeze' | 'vwap' | 'supertrend' | 'moneyflow';
+  type: 'squeeze' | 'vwap' | 'supertrend' | 'agg';
   timeframe: string;
   data: any;
 }
