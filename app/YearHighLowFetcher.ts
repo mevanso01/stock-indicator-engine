@@ -91,7 +91,6 @@ class YearHighLowFetcher {
       try {
         const response = await rp(url);
         const data = JSON.parse(response);
-        console.log('YearHighLowFetcher fetchAll', symbolParam);
         for (const item of data) {
           const security: Security = this._securityDatastore.getSecurity(item.symbol);
           if (security) {
