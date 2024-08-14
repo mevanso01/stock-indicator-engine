@@ -5,9 +5,6 @@ import _ = require("lodash");
 import SecurityDatastore = require("./SecurityDatastore");
 
 import Security = require("../types/Security");
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
-import { sleep } from "../utils/Helper";
 
 
 const FMP_API_KEY = process.env.FMP_API_KEY;
