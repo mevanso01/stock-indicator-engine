@@ -10,7 +10,7 @@ import { getSnapshotTickers, getSymbolDetail, getSymbolDetailNew } from './Api';
 import SiccodeMap = require("./SiccodeMap");
 import createHttpAgent from '../utils/HttpAgent';
 
-const IEX_API_KEY = process.env.IEX_API_KEY || 'pk_84de4419192e4bf4a256ff96c79805e7';
+const POLYGON_API_KEY = process.env.POLYGON_API_KEY;
 
 const agent = createHttpAgent();
 
@@ -97,26 +97,32 @@ class SymbolFetcher {
   }
 
   async fetchAll() {
-    try {
-      const url = `https://cloud.iexapis.com/stable/ref-data/symbols?token=${IEX_API_KEY}`;
-      const res = await fetch(url, {
-        agent
-      });
-      const data = await res.json()
-      if (Array.isArray(data)) {
-        console.info('Fetched symbols from iEX:', data.length)
-        data.forEach(({ symbol, name/*, date */}) => {
-          let security = this._securityDatastore.getSecurity(symbol)
-          if (!security) {
-            security = new Security(symbol, name)
-            this._securityDatastore.setSecurity(security)
+    let url = `https://api.polygon.io/v3/reference/tickers?market=stocks&limit=1000&apiKey=${POLYGON_API_KEY}`;
+    while (url) {
+      try {
+        const response = await fetch(url, {
+          agent
+        });
+        const data = await response.json();
+        if (data && Array.isArray(data.results)) {
+          for (const item of data.results) {
+            let security = this._securityDatastore.getSecurity(item.ticker)
+            if (!security) {
+              security = new Security(item.ticker, item.name)
+              this._securityDatastore.setSecurity(security)
+            }
           }
-        })
-      } else {
-        console.error(`Invalid response from IEX ${url} - `, data)
+        }
+        if (data?.next_url) {
+          url = `${data.next_url}&apiKey=${POLYGON_API_KEY}`;
+        } else {
+          url = null;
+        }
+      } catch (e) {
+        console.log('SymbolFetcher fetchAll: Error', e)
+        url = null
+        break;
       }
-    } catch (e) {
-      console.error('Failed to fetch symbols from IEX:', e)
     }
   }
 

@@ -1,10 +1,14 @@
-﻿import SecurityDatastore = require("./SecurityDatastore");
+﻿import rp = require("request-promise");
+import Bluebird = require("bluebird");
+import _ = require("lodash");
+
+import SecurityDatastore = require("./SecurityDatastore");
 
 import Security = require("../types/Security");
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
-import rp = require("request-promise");
-import { sleep } from "../utils/Helper";
+
+
+const FMP_API_KEY = process.env.FMP_API_KEY;
+
 
 // interface Result52weekHighLow {
 //   ipoyear: string;
@@ -39,17 +43,16 @@ class YearHighLowFetcher {
   isValid(str) {
     return /^[A-Za-z0-9]+$/i.test(str);
   }
+
   async fetchOne(symbol, done?: (error?: any) => void) {
     if (!this.isValid(symbol)) {
       console.info('Only Valid symbols are supported:', symbol)
       return
     }
-    const url = `https://cloud.iexapis.com/v1/stock/market/batch?symbols=${symbol}&types=stats&token=sk_c8c8e8e9f317438ba6b65dc4894c37e5`
+    const url = `https://financialmodelingprep.com/api/v3/quote/${symbol}?apikey=${FMP_API_KEY}`;
     try {
       const response = await rp(url)
       const data = JSON.parse(response)
-      // console.info('IEX response:', data)
-      const d = data[symbol].stats
 
       let security: Security = this._securityDatastore.getSecurity(symbol);
       if (!security) {
@@ -60,11 +63,10 @@ class YearHighLowFetcher {
         security = new Security(symbol);
       }
 
-      if (d) {
-        security.yearHigh = d.week52high;
-        security.yearLow = d.week52low;
-        security.avgVolume = d.avg10Volume; // or avg30Volume
-        // security.priorDayLast = d.last;
+      if (Array.isArray(data) && data.length) {
+        security.yearHigh = data[0].yearHigh;
+        security.yearLow = data[0].yearLow;
+        security.avgVolume = data[0].avgVolume; // or avg30Volume
         this._securityDatastore.setSecurity(security);
         // console.info('Year High/Low set for symbol:', security.symbol)
       }
@@ -76,7 +78,6 @@ class YearHighLowFetcher {
   }
 
   async fetchAll() {
-    // 1. Get symbols list
     const symbols = []
     this._securityDatastore.forEach((s: Security) => {
       if (this.isValid(s.symbol)) { // Process only asccii
@@ -84,45 +85,28 @@ class YearHighLowFetcher {
       }
     })
 
-    let failCnt = 0;
-    const SEG = 50
-    for (let i = 0; i < symbols.length / SEG + 1; i++) {
-      const validSymbols = symbols.slice(i * SEG, (i + 1) * SEG)
-      if (validSymbols.length === 0) {
-        break
-      }
-
-      const url = `https://cloud.iexapis.com/v1/stock/market/batch?symbols=${validSymbols.join(',')}&types=stats&token=sk_c8c8e8e9f317438ba6b65dc4894c37e5`
+    await Bluebird.map(_.chunk(symbols, 100), async chunk => {
+      const symbolParam = chunk.join(",");
+      const url = `https://financialmodelingprep.com/api/v3/quote/${symbolParam}?apikey=${FMP_API_KEY}`;
       try {
-        const response = await rp(url)
-        const data = JSON.parse(response)
-        // console.info('IEX response:', data)
-        for (const symbol in data) {
-          const d = data[symbol].stats
-
-          const security: Security = this._securityDatastore.getSecurity(symbol);
-          if (security) { // set only if the symbol exists
-            if (d) {
-              security.yearHigh = d.week52high;
-              security.yearLow = d.week52low;
-              security.avgVolume = d.avg10Volume; // or avg30Volume
-              this._securityDatastore.setSecurity(security);
-            } else {
-              console.error('Stats not found for symbol:', d.symbol)
-            }
+        const response = await rp(url);
+        const data = JSON.parse(response);
+        for (const item of data) {
+          const security: Security = this._securityDatastore.getSecurity(item.symbol);
+          if (security) {
+            security.yearHigh = item.yearHigh;
+            security.yearLow = item.yearLow;
+            security.avgVolume = item.avgVolume;
+            this._securityDatastore.setSecurity(security);
           }
         }
-        failCnt = 0;
-        // console.info('YearHighLow synced:', (i + 1) * SEG, '/', symbols.length)
+        await Bluebird.delay(1 * 1000);
       } catch (e) {
-        console.error('Error YearHighLowFetcher fetchAll', (i + 1) * SEG, url, e)
-        if (failCnt < 2) {
-          await sleep(5000);
-          i --;
-          failCnt ++;
-        }
+        console.error('Error YearHighLowFetcher fetchAll', url, e)
       }
-    }
+    }, {
+      concurrency: 5
+    })
   }
 }
 
