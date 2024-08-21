@@ -1146,9 +1146,9 @@ class Security {
     return res;
   }
 
-  getMoneyFlowExtraData(realVol = false) {
+  getMoneyFlowExtraData(timeframe = null, realVol = false) {
     const res = {};
-    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
       try {
@@ -1187,6 +1187,9 @@ class Security {
         console.log('Security MoneyflowExtraData', err);
         res[tf] = [];
       }
+    }
+    if (timeframe) {
+      return res[timeframe];
     }
     return res;
   }

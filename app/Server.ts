@@ -244,28 +244,30 @@ class Server {
       });
     });
 
-    this.app.get('/api/real-volume/:symbol', (req, res) => {
-      console.info('GET symbol real volume:', req.params.symbol)
+    this.app.get('/api/real-volume/:symbol/:timeframe', (req, res) => {
+      const { symbol, timeframe } = req.params;
+      console.info('GET symbol real volume:', symbol)
       const response = {
         success: false
       }
-      const security = this.securityDatastore.getSecurity(req.params.symbol);
+      const security = this.securityDatastore.getSecurity(symbol);
       if (security && security.aggHistory) {
         response.success = true;
-        response['data'] = security.getMoneyFlowExtraData(true);
+        response['data'] = security.getMoneyFlowExtraData(timeframe, true);
       }
       res.send(response);
     });
 
-    this.app.get('/api/money-flow/:symbol', (req, res) => {
-      console.info('GET symbol money flow:', req.params.symbol)
+    this.app.get('/api/money-flow/:symbol/:timeframe', (req, res) => {
+      const { symbol, timeframe } = req.params;
+      console.info('GET symbol money flow:', symbol)
       const response = {
         success: false
       }
-      const security = this.securityDatastore.getSecurity(req.params.symbol);
+      const security = this.securityDatastore.getSecurity(symbol);
       if (security && security.aggHistory) {
         response.success = true;
-        response['data'] = security.getMoneyFlowExtraData();
+        response['data'] = security.getMoneyFlowExtraData(timeframe);
       }
       res.send(response);
     });
