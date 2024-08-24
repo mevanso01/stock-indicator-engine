@@ -67,6 +67,7 @@ class YearHighLowFetcher {
         security.yearHigh = data[0].yearHigh;
         security.yearLow = data[0].yearLow;
         security.avgVolume = data[0].avgVolume; // or avg30Volume
+        security.float = data[0].sharesOutstanding;
         this._securityDatastore.setSecurity(security);
         // console.info('Year High/Low set for symbol:', security.symbol)
       }
@@ -97,6 +98,7 @@ class YearHighLowFetcher {
             security.yearHigh = item.yearHigh;
             security.yearLow = item.yearLow;
             security.avgVolume = item.avgVolume;
+            security.float = item.sharesOutstanding;
             this._securityDatastore.setSecurity(security);
           }
         }
