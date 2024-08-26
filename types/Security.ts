@@ -22,6 +22,7 @@ class Security {
   sic_desc: string;
   industry: string;
   marketCap: number;
+  float: number;
   ipoYear: number;
   exchange: string;
   indices: Array<string>;

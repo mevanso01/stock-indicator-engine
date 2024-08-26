@@ -759,7 +759,7 @@ class Server {
         // ...security.getUVolList(timeframe),
         ...security.getVWapList(timeframe),
         e: security.sector,
-        f: this.securityDatastore.getFloat(security.symbol),
+        f: security.float || this.securityDatastore.getFloat(security.symbol),
         sr: this.securityDatastore.getShortRatio(security.symbol),
         t: security.isTrending(config),
         n: security.lastNewsAt || "",
