@@ -1130,7 +1130,11 @@ class Security {
               prev_val *=  data[1].vw;
             }
             let dist: any = '-';
-            dist = Number(((val - prev_val) / prev_val * 100).toFixed(2));
+            if (!prev_val) {
+              dist = !val ? 0 : 'Inf';
+            } else {
+              dist = Number(((val - prev_val) / prev_val * 100).toFixed(2));
+            }
             item.push(dist);
           }
         }
@@ -1270,7 +1274,7 @@ class Security {
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       let count = 0;
-      let dist = 0;
+      let dist: any = 0;
       if (this.tradeCountStatus[tf]) {
         // Get trade count value
         if (tf === '1w' || tf === '1mo') {
@@ -1308,7 +1312,7 @@ class Security {
             }
 
             if (!prevValue) {
-              dist = 0;
+              dist = 'Inf';
             } else {
               dist = (count - prevValue) * 100 / prevValue;
               dist = parseFloat(dist.toFixed(2));
