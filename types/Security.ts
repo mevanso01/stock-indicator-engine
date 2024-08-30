@@ -1131,7 +1131,11 @@ class Security {
               prev_val *=  data[1].vw;
             }
             let dist: any = '-';
-            dist = Number(((val - prev_val) / prev_val * 100).toFixed(2));
+            if (!prev_val) {
+              dist = !val ? 0 : 'Inf';
+            } else {
+              dist = Number(((val - prev_val) / prev_val * 100).toFixed(2));
+            }
             item.push(dist);
           }
         }
@@ -1271,20 +1275,56 @@ class Security {
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       let count = 0;
+      let dist: any = 0;
       if (this.tradeCountStatus[tf]) {
+        // Get trade count value
+        let isCurrentValueValid = false;
         if (tf === '1w' || tf === '1mo') {
           // If it's 1 week or 1 month, we don't need to check the timestamp of this status count value. It's always valid.
           count = this.tradeCountStatus[tf].cnt;
+          isCurrentValueValid = true;
         } else {
           // If it's under 1 day timeframe, then the status count value is value only when the timestamp of the value matches current timeframe window starting point.
           // If it doesn't match, then it means there were no trades during current timeframe window, so result should be 0.
           const timeframeWindowStartingPoint = getCurrentTimeframeStartingPoint(tf, null, true, now);
           if (this.tradeCountStatus[tf].t == timeframeWindowStartingPoint.getTime()) {
             count = this.tradeCountStatus[tf].cnt;
+            isCurrentValueValid = true;
           }
         }
+
+        // Calculate the percentage change
+        let prevValue = 0;
+        if (isCurrentValueValid) {
+          let history = null;
+          if (tf === '1m' || tf === '5m') {
+            history = this.tradeCountHistory[tf];
+          } else {
+            history = (this.aggHistory[tf] || []).map((item: SecurityAggItem) => ({
+              cnt: item.n,
+              t: item.t
+            }));
+          }
+
+          if (Array.isArray(history) && history.length) {
+            if (history[0].t < this.tradeCountStatus[tf].t) {
+              prevValue = history[0].cnt;
+            } else {
+              if (history.length > 1) {
+                prevValue = history[1].cnt;
+              }
+            }
+          }
+        }
+
+        if (!prevValue) {
+          dist = count ? 'Inf' : 0;
+        } else {
+          dist = (count - prevValue) * 100 / prevValue;
+          dist = parseFloat(dist.toFixed(2));
+        }
       }
-      res.push(count);
+      res.push([count, dist]);
     }
     if (timeframe) {
       return res[0];
