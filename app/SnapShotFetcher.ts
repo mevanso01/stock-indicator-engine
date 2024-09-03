@@ -32,12 +32,12 @@ class SnapShotFetcher {
       if (security) {
         if (type === 'squeeze') {
           const { squeeze, atr} = data;
-          security.squeeze[timeframe] = squeeze;
-          security.atr[timeframe] = atr;
+          security.squeezeTF(timeframe, squeeze);
+          security.atrTF(timeframe, atr);
           this._securityDatastore.setSecurity(security);
         } else if (type === 'supertrend') {
           const { trend } = data;
-          security.trend[timeframe] = trend;
+          security.trendTF(timeframe, trend);
           this._securityDatastore.setSecurity(security);
         } else if (type === 'agg') {
           const { agg } = data;

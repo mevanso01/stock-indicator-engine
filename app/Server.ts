@@ -748,7 +748,7 @@ class Server {
         c: security.marketCap && !isNaN(security.marketCap) ? parseFloat(security.marketCap.toFixed(0)) : security.marketCap,
         l: security.lastTradePrice || 0,
         p: priceDistList,
-        v: security.AV || 0,                                // No Volume
+        v: security.AV || 0,                                // Accumulated Volume
         av: security.avgVolume || 0,                        // Avg Volumne
         hc: security.highCount || 0,                        // high count
         lc: security.lowCount || 0,                         // low count

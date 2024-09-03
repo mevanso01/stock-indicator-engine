@@ -17,33 +17,33 @@ import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased } from '../ut
 class Security {
   symbol: string;
   name: string;
-  sector: string;
+  private _sector: string;
   sic_code: string;
   sic_desc: string;
   industry: string;
-  marketCap: number;
-  float: number;
+  private _marketCap: number;
+  private _float: number;
   ipoYear: number;
   exchange: string;
   indices: Array<string>;
   lastTrendingAt: Date;
   list_date: string;
-  lastNewsAt: string = null;
+  private _lastNewsAt: string = null;
 
-  priorDayLast: number;
-  lastTradePrice = 0; // Price
+  private _priorDayLast: number;
+  private _lastTradePrice = 0; // Price
   price_dist = 0;
   dollar_dist = 0;
   yearHigh: number = null;
   yearLow: number = null;
   dailyHigh: number = null;
   dailyLow: number = null;
-  latestHigh: Trade = null;
-  latestLow: Trade = null;
-  highCount = 0;
-  lowCount = 0;
+  private _latestHigh: Trade = null;
+  private _latestLow: Trade = null;
+  private _highCount = 0;
+  private _lowCount = 0;
 
-  avgVolume = 0;    // Average volume
+  private _avgVolume = 0;    // Average volume
   UV = 0;           // Unusual volume: 1 day
   UV1m = 0;         // Unusual volume: 1 min
   UV5m = 0;         // Unusual volume: 5 min
@@ -54,22 +54,22 @@ class Security {
   UV4h = 0;         // Unusual volume: 4 hour
   UV1W = 0;         // Unusual volume: 1 week
   UV1M = 0;         // Unusual volume: 1 month
-  AV = 0;           // Accumulated Volume
+  private _AV = 0;           // Accumulated Volume
   VWAP: TFObject<any> = null;    // Volume weighted average price
   VWAP_DIST: TFObject<any> = null;
   VWAP1m = 0;       // VWAP value for last 1 minute time window
   VWAP_DIST1m = 0;  // VWAP Dist for last 1 minute time window
 
-  gapFilled = false;
-  gap = 0;
+  private _gapFilled = false;
+  private _gap = 0;
 
-  luld: AlpacaLULD = null;
-  halt: AlpacaHalt = null;
-  lastHaltAt: number = null;
+  private _luld: AlpacaLULD = null;
+  private _halt: AlpacaHalt = null;
+  private _lastHaltAt: number = null;
 
-  squeeze: TFObject<any> = null;
-  trend: TFObject<Array<any>> = null;
-  atr: TFObject<any> = null;
+  private _squeeze: TFObject<any> = null;
+  private _trend: TFObject<Array<any>> = null;
+  private _atr: TFObject<any> = null;
 
   lastHistory: Array<SecurityPriceHistoryItem>;    // Array of price change history for the last 4 hours today, unique by minute
   last1MHistory: Array<any> = null;   // daily close price data for last 1 month
@@ -88,6 +88,156 @@ class Security {
 
   tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;            // status data for trade count calculation
   tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;    // Last 10 data points for every timeframe except 1min and 5 min, in desc order. There's no time gap in this array. This doesn't include current tradeCountStatus value.
+
+  get sector(): string {
+    return this._sector;
+  }
+  set sector(value: string) {
+    this._sector = value;
+  }
+
+  get float(): number {
+    return this._float;
+  }
+  set float(value: number) {
+    this._float = value;
+  }
+
+  get lastNewsAt(): string {
+    return this._lastNewsAt;
+  }
+  set lastNewsAt(value: string) {
+    this._lastNewsAt = value;
+  }
+
+  get marketCap(): number {
+    return this._marketCap;
+  }
+  set marketCap(value: number) {
+    this._marketCap = value;
+  }
+
+  get priorDayLast(): number {
+    return this._priorDayLast;
+  }
+  set priorDayLast(value: number) {
+    this._priorDayLast = value;
+  }
+
+  get lastTradePrice(): number {
+    return this._lastTradePrice;
+  }
+  set lastTradePrice(value: number) {
+    this._lastTradePrice = value;
+  }
+
+  get highCount(): number {
+    return this._highCount;
+  }
+  set highCount(value: number) {
+    this._highCount = value;
+  }
+
+  get lowCount(): number {
+    return this._lowCount;
+  }
+  set lowCount(value: number) {
+    this._lowCount = value;
+  }
+  
+  get latestHigh(): Trade {
+    return this._latestHigh;
+  }
+  set latestHigh(value: Trade) {
+    this._latestHigh = value;
+  }
+
+  get latestLow(): Trade {
+    return this._latestLow;
+  }
+  set latestLow(value: Trade) {
+    this._latestLow = value;
+  }
+
+  get avgVolume(): number {
+    return this._avgVolume;
+  }
+  set avgVolume(value: number) {
+    this._avgVolume = value;
+  }
+
+  get AV(): number {
+    return this._AV;
+  }
+  set AV(value: number) {
+    this._AV = value;
+  }
+
+  get gapFilled(): boolean {
+    return this._gapFilled;
+  }
+  set gapFilled(value: boolean) {
+    this._gapFilled = value;
+  }
+
+  get gap(): number {
+    return this._gap;
+  }
+  set gap(value: number) {
+    this._gap = value;
+  }
+
+  get luld(): AlpacaLULD {
+    return this._luld;
+  }
+  set luld(value: AlpacaLULD) {
+    this._luld = value;
+  }
+
+  get halt(): AlpacaHalt {
+    return this._halt;
+  }
+  set halt(value: AlpacaHalt) {
+    this._halt = value;
+  }
+
+  get lastHaltAt(): number {
+    return this._lastHaltAt;
+  }
+  set lastHaltAt(value: number) {
+    this._lastHaltAt = value;
+  }
+
+  get squeeze(): TFObject<any> {
+    return this._squeeze;
+  }
+  set squeeze(value: TFObject<any>) {
+    this._squeeze = value;
+  }
+  squeezeTF(timeframe: string, value: any) {
+    this._squeeze[timeframe] = value;
+  }
+
+  get trend(): TFObject<Array<any>> {
+    return this._trend;
+  }
+  set trend(value: TFObject<Array<any>>) {
+    this._trend = value;
+  }
+  trendTF(timeframe: string, value: Array<any>) {
+    this._trend[timeframe] = value;
+  }
+
+  get atr(): TFObject<any> {
+    return this._atr;
+  }
+  set atr(value: TFObject<any>) {
+    this._atr = value;
+  }
+  atrTF(timeframe: string, value: any) {
+    this._atr[timeframe] = value;
+  }
+
 
   constructor(
     symbol: string,
