@@ -116,6 +116,8 @@ nbproject
 /datasource/**/*.js.map
 /datastream/**/*.js
 /datastream/**/*.js.map
+/di/**/*.js
+/di/**/*.js.map
 /test/**/*.js
 /test/**/*.js.map
 /types/**/*.js

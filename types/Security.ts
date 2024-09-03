@@ -1,4 +1,6 @@
 ﻿import moment = require('moment-timezone');
+import Stream = require('stream');
+
 import SecurityDatastore = require("../app/SecurityDatastore");
 import redisServiceClient from '../app/RedisServiceClient';
 
@@ -9,10 +11,14 @@ import AlpacaLULD = require('./AlpacaLULD');
 import AlpacaHalt = require('./AlpacaHalt');
 import { getSnapshotBars, getStockSplit } from '../app/Api'
 import { TFObject } from "./TFObject";
+import { RealtimeUpdateChunk } from './RealtimeUpdateItem';
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
 import { SecurityAggItem } from './SecurityAggItem';
 import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased } from '../utils/Helper';
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
 
 class Security {
   symbol: string;
@@ -215,6 +221,16 @@ class Security {
     this._squeeze = value;
   }
   squeezeTF(timeframe: string, value: any) {
+    if (value != this._squeeze[timeframe]) {
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "squeeze",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+    }
     this._squeeze[timeframe] = value;
   }
 
@@ -225,6 +241,16 @@ class Security {
     this._trend = value;
   }
   trendTF(timeframe: string, value: Array<any>) {
+    if (JSON.stringify(value) != JSON.stringify(this._trend[timeframe])) {
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "trend",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+    }
     this._trend[timeframe] = value;
   }
 
@@ -235,6 +261,16 @@ class Security {
     this._atr = value;
   }
   atrTF(timeframe: string, value: any) {
+    if (value != this._atr[timeframe]) {
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "atr",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+    }
     this._atr[timeframe] = value;
   }
 

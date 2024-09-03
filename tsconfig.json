@@ -15,6 +15,7 @@
     "config/**/*.ts",
     "test/**/*.ts",
     "datastream/**/*.ts",
+    "di/**/*.ts",
     "types/**/*.ts"
   ],
   "exclude": [

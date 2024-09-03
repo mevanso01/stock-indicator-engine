@@ -53,6 +53,9 @@ import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
 import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
 import HaltLULDParser = require('../datastream/HaltLULDParser');
 
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
+
 const s3          = new S3({ region: 'us-east-1' });
 
 const TEST_SYMBOLS        = process.env.TEST_SYMBOLS;
@@ -99,6 +102,11 @@ class Server {
     console.log('Number of Cores:', os.cpus().length)
 
     this.app = app;
+
+    // Register rtStream in container
+    this.rtStream = new Stream.Transform({ objectMode: true });
+    DI_container.bind(DI_TOKENS.rtStream).toConstant(this.rtStream);
+
     this.securityDatastore = new SecurityDatastore();
     this.securityDatastore.loadDefaultSymbols(config);
 
@@ -463,7 +471,6 @@ class Server {
     // Discovery Realtime update handling
     const rtUpdateBatcher = new RealtimeUpdateBatcher(this.securityDatastore, config);
     const rtUpdateCompressor = new RealtimeUpdateCompressor();
-    this.rtStream = new Stream.Transform({ objectMode: true });
     this.rtStream
       .pipe(rtUpdateBatcher)
       .pipe(rtUpdateCompressor);

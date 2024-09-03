@@ -5,7 +5,7 @@ import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import AlpacaLULD = require('../types/AlpacaLULD');
-import { RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
+import { RealtimeUpdateChunk, RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
 
 class RealtimeUpdateBatcher extends Stream.Transform {
   _config;
@@ -31,7 +31,10 @@ class RealtimeUpdateBatcher extends Stream.Transform {
     return this.buffer.get(symbol);
   }
 
-  _transform(chunk: any, encoding: BufferEncoding, callback: Stream.TransformCallback): void {
+  _transform(
+    chunk: TradePrice | Trade | Aggregate | AlpacaHalt | AlpacaLULD | RealtimeUpdateChunk,
+    encoding: BufferEncoding,
+    callback: Stream.TransformCallback): void {
     /** not empty */
     if (chunk instanceof TradePrice) {
       const updateItem = this.getUpdateItem(chunk.symbol);
@@ -58,6 +61,15 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       } else {
         updateItem.luld = [chunk.up, chunk.down];
       }
+    } else {
+      const updateItem = this.getUpdateItem(chunk.symbol);
+      if (chunk.type === 'squeeze') {
+        updateItem.squeeze = [chunk.timeframe, chunk.value];
+      } else if (chunk.type === 'atr') {
+        updateItem.atr = [chunk.timeframe, chunk.value];
+      } else if (chunk.type === 'trend') {
+        updateItem.trend = [chunk.timeframe, chunk.value];
+      }
     }
 
     callback();
@@ -76,10 +88,8 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       const security = this.securityDatastore.getSecurity(updateItem.symbol);
       if (security) {
         if (updateItem.price) {
-          if (security) {
-            const priceDist = await security.getPriceDistList();
-            updateItem.price_dist = priceDist as Array<Array<number>>;
-          }
+          const priceDist = await security.getPriceDistList();
+          updateItem.price_dist = priceDist as Array<Array<number>>;
         }
         if (updateItem.momentum) {
           const momentum = security.getMomentumList(this.securityDatastore);
@@ -102,11 +112,11 @@ class RealtimeUpdateBatcher extends Stream.Transform {
         if (updateItem.moneyflow) {
           updateItem.moneyflow = security.getMoneyFlow(null);
         }
+
+        batch.push(updateItem);
       } else {
         updateItem.momentum = null;
       }
-
-      batch.push(updateItem);
 
       record = iterator.next();
     }

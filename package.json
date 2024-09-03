@@ -10,6 +10,7 @@
     "@aws-sdk/client-cloudfront": "^3.362.0",
     "@aws-sdk/client-s3": "^3.362.0",
     "bluebird": "^3.7.2",
+    "brandi": "^5.0.0",
     "collections": "~5.1.13",
     "compression": "^1.7.4",
     "convict": "~6.2.3",
