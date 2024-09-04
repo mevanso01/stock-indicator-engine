@@ -31,7 +31,7 @@ class SignificanceFilter extends Stream.Transform {
     security.VWAP_DIST1m = (trade.price - security.VWAP1m) / security.VWAP1m * 100
     for (const tf in security.VWAP_DIST) {
       if (security.VWAP[tf]) {
-        security.VWAP_DIST[tf] = (trade.price - security.VWAP[tf]) / security.VWAP[tf] * 100
+        security.VWAP_DISTTF(tf, (trade.price - security.VWAP[tf]) / security.VWAP[tf] * 100);
       }
     }
 

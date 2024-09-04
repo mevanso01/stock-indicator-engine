@@ -61,8 +61,8 @@ class Security {
   UV1W = 0;         // Unusual volume: 1 week
   UV1M = 0;         // Unusual volume: 1 month
   private _AV = 0;           // Accumulated Volume
-  VWAP: TFObject<any> = null;    // Volume weighted average price
-  VWAP_DIST: TFObject<any> = null;
+  private _VWAP: TFObject<any> = null;    // Volume weighted average price
+  private _VWAP_DIST: TFObject<any> = null;
   VWAP1m = 0;       // VWAP value for last 1 minute time window
   VWAP_DIST1m = 0;  // VWAP Dist for last 1 minute time window
 
@@ -272,6 +272,36 @@ class Security {
       rtStream.push(realtimeUpdate);
     }
     this._atr[timeframe] = value;
+  }
+
+  get VWAP(): TFObject<any> {
+    return this._VWAP;
+  }
+  set VWAP(value: TFObject<any>) {
+    this._VWAP = value;
+  }
+  VWAPTF(timeframe: string, value: any) {
+    this._VWAP[timeframe] = value;
+  }
+
+  get VWAP_DIST(): TFObject<any> {
+    return this._VWAP_DIST;
+  }
+  set VWAP_DIST(value: TFObject<any>) {
+    this._VWAP_DIST = value;
+  }
+  VWAP_DISTTF(timeframe: string, value: any) {
+    if (value != this._VWAP_DIST[timeframe]) {
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "vwap_dist",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+    }
+    this._VWAP_DIST[timeframe] = value;
   }
 
 

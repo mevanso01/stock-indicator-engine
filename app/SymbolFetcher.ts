@@ -145,7 +145,7 @@ class SymbolFetcher {
         }
 
         if (security.lastTradePrice > 0 && security.VWAP["1d"] > 0) {
-          security.VWAP_DIST["1d"] = (security.lastTradePrice - security.VWAP["1d"]) / security.VWAP["1d"] * 100
+          security.VWAP_DISTTF("1d", (security.lastTradePrice - security.VWAP["1d"]) / security.VWAP["1d"] * 100);
         }
 
         this._securityDatastore.setSecurity(security)

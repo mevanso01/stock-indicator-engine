@@ -11,10 +11,11 @@ export type RealtimeUpdateItem = {
   squeeze?: Array<any>;
   atr?: Array<any>;
   trend?: Array<any>;
+  vwap_dist?: Array<any>;
 }
 
 export type RealtimeUpdateChunk = {
-  type: 'squeeze' | 'trend' | 'atr';
+  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist';
   symbol: string;
   timeframe: string;
   value: any;

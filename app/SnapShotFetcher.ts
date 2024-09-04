@@ -49,8 +49,8 @@ class SnapShotFetcher {
           if (!isNaN(vwap_dist)) {
             vwap_dist = parseFloat(vwap_dist.toFixed(2))
           }
-          security.VWAP[timeframe] = vwap;
-          security.VWAP_DIST[timeframe] = vwap_dist;
+          security.VWAPTF(timeframe, vwap);
+          security.VWAP_DISTTF(timeframe, vwap_dist);
           this._securityDatastore.setSecurity(security);
         }
       }
