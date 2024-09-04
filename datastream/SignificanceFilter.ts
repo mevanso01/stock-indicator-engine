@@ -27,8 +27,6 @@ class SignificanceFilter extends Stream.Transform {
       security = new Security(trade.symbol);
     }
 
-    trade.prev_VWAP_DIST = security.VWAP_DIST1m;
-    security.VWAP_DIST1m = (trade.price - security.VWAP1m) / security.VWAP1m * 100
     for (const tf in security.VWAP_DIST) {
       if (security.VWAP[tf]) {
         security.VWAP_DISTTF(tf, (trade.price - security.VWAP[tf]) / security.VWAP[tf] * 100);
@@ -36,8 +34,6 @@ class SignificanceFilter extends Stream.Transform {
     }
 
     trade.avgVolume = security.avgVolume;
-    trade.VWAP_DIST = security.VWAP_DIST1m;
-    trade.VWAP = security.VWAP1m
 
     const latestHighPrice = (security.latestHigh || ({} as any)).price || 0;
     const latestLowPrice = (security.latestLow || ({} as any)).price || 0;

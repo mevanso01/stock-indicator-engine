@@ -13,11 +13,6 @@ class Aggregate {
   tickStartTimestamp: number    // Tick Start Timestamp ( Unix MS )
   tickEndTimestamp: number      // Tick End Timestamp ( Unix MS )
 
-  VWAP_DIST: number;            // VWAP Dist in percentage (!important: this value is for last 1 minute time window)
-  prev_VWAP_DIST: number;       // (!important: this value is for last 1 minute time window)
-
-  prev_VWAP: number;
-
   constructor(
     ev: string,
     symbol: string,

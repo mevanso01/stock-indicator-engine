@@ -44,19 +44,10 @@ class AggFilter extends Stream.Transform {
         security = new Security(agg.symbol);
       }
 
-      agg.prev_VWAP_DIST = security.VWAP_DIST1m
       if (!(security.lastTradePrice > 0)) { // Fix the last trade price if not exists
         security.lastTradePrice = agg.tickClosePrice
       }
-      agg.VWAP_DIST = (security.lastTradePrice - agg.VWAP) / agg.VWAP * 100
-      if (!isNaN(agg.VWAP_DIST)) {
-        agg.VWAP_DIST = parseFloat(agg.VWAP_DIST.toFixed(2))
-      }
-      agg.prev_VWAP = security.VWAP1m
-
       security.AV = agg.AV
-      security.VWAP1m = agg.VWAP
-      security.VWAP_DIST1m = agg.VWAP_DIST
 
       security.onReceiveAgg(agg)
 

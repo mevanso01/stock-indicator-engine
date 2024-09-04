@@ -63,8 +63,6 @@ class Security {
   private _AV = 0;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
-  VWAP1m = 0;       // VWAP value for last 1 minute time window
-  VWAP_DIST1m = 0;  // VWAP Dist for last 1 minute time window
 
   private _gapFilled = false;
   private _gap = 0;

@@ -7,9 +7,6 @@
   isTrending: boolean;
   avgVolume: number;
   isHigh: boolean;
-  prev_VWAP_DIST: number;     // (!important: this value is for last 1 minute time window)
-  VWAP_DIST: number;          // (!important: this value is for last 1 minute time window)
-  VWAP: number;               // (!important: this value is for last 1 minute time window)
   sector: string;
 
   constructor(symbol: string, price: number, timestamp: number) {
