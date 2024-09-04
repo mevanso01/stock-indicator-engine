@@ -39,7 +39,6 @@ import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 import NewsFilterClient from './NewsFilterClient';
 import redisServiceClient from './RedisServiceClient';
-import ActiveTickDoctor = require('./ActiveTickDoctor');
 import ClosePriceFetcher = require('./ClosePriceFetcher');
 
 import SignificanceFilter = require('../datastream/SignificanceFilter');
@@ -73,7 +72,6 @@ class Server {
   siccodeFetcher: SiccodeFetcher;
   newsFetcher: NewsFetcher;
   aws;
-  activeTickDoctor: ActiveTickDoctor;
   polygonClient: ChildProcess = null;
   newsFilterClient: NewsFilterClient;
   st: Stream.Transform; // Process T(Trade) event from Polygon
@@ -488,7 +486,6 @@ class Server {
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(new SignificanceFilter(this.securityDatastore))
       .pipe(new TrendingRecorder(this.securityDatastore, config))
-      // .pipe(new ConsistencyFilter(this.securityDatastore))
       .pipe(new TradeCounter(this.securityDatastore, this.rtStream))
       .pipe(new YearHighLowRecorder(this.securityDatastore))
 
