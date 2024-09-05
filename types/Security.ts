@@ -2,7 +2,6 @@
 import Stream = require('stream');
 
 import SecurityDatastore = require("../app/SecurityDatastore");
-import redisServiceClient from '../app/RedisServiceClient';
 
 import Trade = require("./Trade");
 import Aggregate = require("./Aggregate");
@@ -710,6 +709,7 @@ class Security {
 
   async fetchRedisData() {
     try {
+      const redisServiceClient = DI_container.get(DI_TOKENS.redisServiceClient);
       const symbolData = await redisServiceClient.getSymbolData(this.symbol);
       if (symbolData?.h) {
         this.halt = new AlpacaHalt({
@@ -905,6 +905,7 @@ class Security {
         this.halt = halt;
         this.lastHaltAt = halt.timestamp.getTime();
       }
+      const redisServiceClient = DI_container.get(DI_TOKENS.redisServiceClient);
       await redisServiceClient.persistHalt(halt);
     } catch (e) {}
   }
@@ -1219,7 +1220,6 @@ class Security {
   }
 
   getVWapList(timeframe = null) {
-
     const totData = {
       vw1m: parseFloat((this.VWAP_DIST["1m"] || 0).toFixed(2)),
       vw5m: parseFloat((this.VWAP_DIST["5m"] || 0).toFixed(2)),

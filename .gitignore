@@ -118,6 +118,8 @@ nbproject
 /datastream/**/*.js.map
 /di/**/*.js
 /di/**/*.js.map
+/services/**/*.js
+/services/**/*.js.map
 /test/**/*.js
 /test/**/*.js.map
 /types/**/*.js

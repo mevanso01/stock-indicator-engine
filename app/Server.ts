@@ -38,7 +38,7 @@ import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 import NewsFilterClient from './NewsFilterClient';
-import redisServiceClient from './RedisServiceClient';
+import RedisServiceClient from '../services/RedisServiceClient';
 import ClosePriceFetcher = require('./ClosePriceFetcher');
 
 import SignificanceFilter = require('../datastream/SignificanceFilter');
@@ -104,6 +104,10 @@ class Server {
     // Register rtStream in container
     this.rtStream = new Stream.Transform({ objectMode: true });
     DI_container.bind(DI_TOKENS.rtStream).toConstant(this.rtStream);
+
+    // Register RedisServiceClient in container
+    const redisServiceClient = new RedisServiceClient();
+    DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
 
     this.securityDatastore = new SecurityDatastore();
     this.securityDatastore.loadDefaultSymbols(config);

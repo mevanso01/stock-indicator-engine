@@ -141,6 +141,4 @@ class RedisServiceClient {
   }
 }
 
-const redisServiceClient = new RedisServiceClient()
-
-export default redisServiceClient;
+export default RedisServiceClient;

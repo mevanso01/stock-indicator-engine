@@ -16,7 +16,8 @@
     "test/**/*.ts",
     "datastream/**/*.ts",
     "di/**/*.ts",
-    "types/**/*.ts"
+    "types/**/*.ts",
+    "services/**/*.ts"
   ],
   "exclude": [
     "node_modules",
