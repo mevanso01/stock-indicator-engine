@@ -876,6 +876,10 @@ class Security {
       }
       volAggHistory.unshift(aggItem);
       volAggHistory.splice(10);
+
+      if (tf === '1m' || tf === '5m') {
+        this.updateVWapDist(tf);
+      }
     }
   }
 
@@ -1215,12 +1219,10 @@ class Security {
   }
 
   getVWapList(timeframe = null) {
-    const vw1MAvg = this.volAggHistory['1m'].length ? this.volAggHistory['1m'][0].vw : 0;
-    const vw5MAvg = this.volAggHistory['5m'].length ? this.volAggHistory['5m'][0].vw : 0;
 
     const totData = {
-      vw1m: parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)),
-      vw5m: parseFloat((vw5MAvg ? (this.lastTradePrice - vw5MAvg) / vw5MAvg * 100 : 0).toFixed(2)),
+      vw1m: parseFloat((this.VWAP_DIST["1m"] || 0).toFixed(2)),
+      vw5m: parseFloat((this.VWAP_DIST["5m"] || 0).toFixed(2)),
       vw15m: parseFloat((this.VWAP_DIST["15m"] || 0).toFixed(2)),
       vw30m: parseFloat((this.VWAP_DIST["30m"] || 0).toFixed(2)),
       vw1h: parseFloat((this.VWAP_DIST["1h"] || 0).toFixed(2)),
@@ -1271,9 +1273,11 @@ class Security {
         const vw1WAvg = vw1W.length > 0 ? vw1W.reduce((total, num) => total + num, 0) / vw1W.length : 0;
         this.VWAP_DISTTF(tf, parseFloat((vw1WAvg ? (this.lastTradePrice - vw1WAvg) / vw1WAvg * 100 : 0).toFixed(2)));
       } else if (tf === '1m') {
-
+        const vw1MAvg = this.volAggHistory['1m'].length ? this.volAggHistory['1m'][0].vw : 0;
+        this.VWAP_DISTTF(tf, parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)));
       } else if (tf === '5m') {
-
+        const vw5MAvg = this.volAggHistory['5m'].length ? this.volAggHistory['5m'][0].vw : 0;
+        this.VWAP_DISTTF(tf, parseFloat((vw5MAvg ? (this.lastTradePrice - vw5MAvg) / vw5MAvg * 100 : 0).toFixed(2)));
       } else {
         if (this.VWAP[tf]) {
           const value = (this.lastTradePrice - this.VWAP[tf]) / this.VWAP[tf] * 100;
