@@ -80,6 +80,7 @@ class TradePriceFilter extends Stream.Transform {
       trade.price_dist = price_dist
       security.price_dist = price_dist
       security.dollar_dist = dollar_dist
+
       security.onReceiveTrade(trade);
 
       this.securityDatastore.setSecurity(security)

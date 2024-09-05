@@ -44,14 +44,12 @@ class SnapShotFetcher {
           security.aggHistory[timeframe] = agg;
           this._securityDatastore.setSecurity(security);
         } else if (type === 'vwap') {
-          const { vwap } = data;
-          let vwap_dist = (security.lastTradePrice - vwap) / vwap * 100;
-          if (!isNaN(vwap_dist)) {
-            vwap_dist = parseFloat(vwap_dist.toFixed(2))
+          // Only handle 15m ~ 1d timeframes
+          if (!['1m', '5m', '1w', '1mo'].includes(timeframe)) {
+            const { vwap } = data;
+            security.VWAPTF(timeframe, vwap);
+            this._securityDatastore.setSecurity(security);
           }
-          security.VWAPTF(timeframe, vwap);
-          security.VWAP_DISTTF(timeframe, vwap_dist);
-          this._securityDatastore.setSecurity(security);
         }
       }
     })

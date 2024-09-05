@@ -140,8 +140,7 @@ class SymbolFetcher {
         }
 
         if (t.day) {
-          security.VWAP["1d"] = t.day.vw
-          // console.info('VWAP Set:', t.ticker, security.VWAP)
+          security.VWAPTF("1d", t.day.vw)
         }
 
         if (security.lastTradePrice > 0 && security.VWAP["1d"] > 0) {

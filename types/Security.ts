@@ -132,7 +132,11 @@ class Security {
     return this._lastTradePrice;
   }
   set lastTradePrice(value: number) {
+    const prevValue = this._lastTradePrice;
     this._lastTradePrice = value;
+    if (prevValue != value) {
+      this.updateVWapDist();
+    }
   }
 
   get highCount(): number {
@@ -279,7 +283,11 @@ class Security {
     this._VWAP = value;
   }
   VWAPTF(timeframe: string, value: any) {
+    const prevValue = this._VWAP[timeframe];
     this._VWAP[timeframe] = value;
+    if (prevValue != value) {
+      this.updateVWapDist(timeframe);
+    }
   }
 
   get VWAP_DIST(): TFObject<any> {
@@ -578,6 +586,9 @@ class Security {
         cnt: tradeCount1M,
         t: timeframeWindowStart1M.unix() * 1000
       } as SecurityTradeCountStatus;
+
+      this.updateVWapDist("1w");
+      this.updateVWapDist("1mo");
     } catch (e) {
       console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
     }
@@ -1204,14 +1215,6 @@ class Security {
   }
 
   getVWapList(timeframe = null) {
-    const vw1M = [...(this.vw1MHistory || [])]
-    const vw1W = [...(this.vw1WHistory || [])]
-    if (this.VWAP["1d"] > 0) {
-      vw1M.push(this.VWAP["1d"])
-      vw1W.push(this.VWAP["1d"])
-    }
-    const vw1MOAvg = vw1M.length > 0 ? vw1M.reduce((total, num) => total + num, 0) / vw1M.length : 0;
-    const vw1WAvg = vw1W.length > 0 ? vw1W.reduce((total, num) => total + num, 0) / vw1W.length : 0;
     const vw1MAvg = this.volAggHistory['1m'].length ? this.volAggHistory['1m'][0].vw : 0;
     const vw5MAvg = this.volAggHistory['5m'].length ? this.volAggHistory['5m'][0].vw : 0;
 
@@ -1224,8 +1227,8 @@ class Security {
       vw2h: parseFloat((this.VWAP_DIST["2h"] || 0).toFixed(2)),
       vw4h: parseFloat((this.VWAP_DIST["4h"] || 0).toFixed(2)),
       vw: parseFloat((this.VWAP_DIST["1d"] || 0).toFixed(2)),
-      vw1W: parseFloat((vw1WAvg ? (this.lastTradePrice - vw1WAvg) / vw1WAvg * 100 : 0).toFixed(2)),
-      vw1M: parseFloat((vw1MOAvg ? (this.lastTradePrice - vw1MOAvg) / vw1MOAvg * 100 : 0).toFixed(2)),
+      vw1W: parseFloat((this.VWAP_DIST["1w"] || 0).toFixed(2)),
+      vw1M: parseFloat((this.VWAP_DIST["1mo"] || 0).toFixed(2)),
     }
 
     const tfFieldMap = {
@@ -1248,6 +1251,36 @@ class Security {
     }
 
     return totData;
+  }
+
+  updateVWapDist(timeframe = null) {
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      if (tf === '1mo') {
+        const vw1M = [...(this.vw1MHistory || [])]
+        if (this.VWAP["1d"] > 0) {
+          vw1M.push(this.VWAP["1d"])
+        }
+        const vw1MOAvg = vw1M.length > 0 ? vw1M.reduce((total, num) => total + num, 0) / vw1M.length : 0;
+        this.VWAP_DISTTF(tf, parseFloat((vw1MOAvg ? (this.lastTradePrice - vw1MOAvg) / vw1MOAvg * 100 : 0).toFixed(2)));
+      } else if (tf === '1w') {
+        const vw1W = [...(this.vw1WHistory || [])]
+        if (this.VWAP["1d"] > 0) {
+          vw1W.push(this.VWAP["1d"])
+        }
+        const vw1WAvg = vw1W.length > 0 ? vw1W.reduce((total, num) => total + num, 0) / vw1W.length : 0;
+        this.VWAP_DISTTF(tf, parseFloat((vw1WAvg ? (this.lastTradePrice - vw1WAvg) / vw1WAvg * 100 : 0).toFixed(2)));
+      } else if (tf === '1m') {
+
+      } else if (tf === '5m') {
+
+      } else {
+        if (this.VWAP[tf]) {
+          const value = (this.lastTradePrice - this.VWAP[tf]) / this.VWAP[tf] * 100;
+          this.VWAP_DISTTF(tf, parseFloat((value || 0).toFixed(2)));
+        }
+      }
+    }
   }
 
   getSqueeze(timeframe = null) {
