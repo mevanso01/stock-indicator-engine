@@ -71,14 +71,21 @@ class DiscoveryRedisClient {
     try {
       const multi = this.client.multi();
 
+      // let commandsCnt = 0;
+
       for (const symbol in bufferBackup) {
         const symbolData = bufferBackup[symbol];
         for (const field in symbolData) {
-          multi.hSet(symbol, field, symbolData[field])
+          if (symbol && field && ['string', 'number'].includes(typeof symbolData[field])) {
+            multi.hSet(symbol, field, symbolData[field])
+            // commandsCnt ++;
+          }
         }
       }
 
+      // console.log('Redis Flushing', commandsCnt, new Date());
       await multi.exec();
+      // console.log('Redis Done    ', commandsCnt, new Date());
     } catch (e) {
       console.log(this.constructor.name, 'Error flushMultiCommands', e);
 

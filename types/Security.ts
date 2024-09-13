@@ -2,24 +2,29 @@
 import Stream = require('stream');
 
 import SecurityDatastore = require("../app/SecurityDatastore");
+import DiscoveryRedisUpdater from '../app/DiscoveryRedisUpdater';
 
 import Trade = require("./Trade");
 import Aggregate = require("./Aggregate");
 import TradePrice = require("./TradePrice");
 import AlpacaLULD = require('./AlpacaLULD');
 import AlpacaHalt = require('./AlpacaHalt');
-import { getSnapshotBars, getStockSplit } from '../app/Api'
 import { TFObject } from "./TFObject";
 import { RealtimeUpdateChunk } from './RealtimeUpdateItem';
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
 import { SecurityAggItem } from './SecurityAggItem';
+
 import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased } from '../utils/Helper';
+
+import { getSnapshotBars, getStockSplit } from '../app/Api'
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 
 class Security {
+  discoveryRedisUpdater: DiscoveryRedisUpdater;
+
   symbol: string;
   name: string;
   private _sector: string;
@@ -97,6 +102,7 @@ class Security {
   }
   set sector(value: string) {
     this._sector = value;
+    this.updateRedisStore('e', value);
   }
 
   get float(): number {
@@ -104,6 +110,7 @@ class Security {
   }
   set float(value: number) {
     this._float = value;
+    this.updateRedisStore('f', value);
   }
 
   get lastNewsAt(): string {
@@ -111,6 +118,7 @@ class Security {
   }
   set lastNewsAt(value: string) {
     this._lastNewsAt = value;
+    this.updateRedisStore('n', value || "");
   }
 
   get marketCap(): number {
@@ -118,6 +126,7 @@ class Security {
   }
   set marketCap(value: number) {
     this._marketCap = value;
+    this.updateRedisStore('c', value && !isNaN(value) ? parseFloat(value.toFixed(0)) : value);
   }
 
   get priorDayLast(): number {
@@ -125,6 +134,7 @@ class Security {
   }
   set priorDayLast(value: number) {
     this._priorDayLast = value;
+    this.updateRedisStore('pl', value);
   }
 
   get lastTradePrice(): number {
@@ -133,6 +143,7 @@ class Security {
   set lastTradePrice(value: number) {
     const prevValue = this._lastTradePrice;
     this._lastTradePrice = value;
+    this.updateRedisStore('l', value);
     if (prevValue != value) {
       this.updateVWapDist();
     }
@@ -143,6 +154,7 @@ class Security {
   }
   set highCount(value: number) {
     this._highCount = value;
+    this.updateRedisStore('hc', value || 0);
   }
 
   get lowCount(): number {
@@ -150,6 +162,7 @@ class Security {
   }
   set lowCount(value: number) {
     this._lowCount = value;
+    this.updateRedisStore('lc', value || 0);
   }
   
   get latestHigh(): Trade {
@@ -157,6 +170,7 @@ class Security {
   }
   set latestHigh(value: Trade) {
     this._latestHigh = value;
+    this.updateRedisStore('lh', value ? value.price : 0);
   }
 
   get latestLow(): Trade {
@@ -164,6 +178,7 @@ class Security {
   }
   set latestLow(value: Trade) {
     this._latestLow = value;
+    this.updateRedisStore('ll', value ? value.price : 0);
   }
 
   get avgVolume(): number {
@@ -171,6 +186,7 @@ class Security {
   }
   set avgVolume(value: number) {
     this._avgVolume = value;
+    this.updateRedisStore('av', value);
   }
 
   get AV(): number {
@@ -178,6 +194,7 @@ class Security {
   }
   set AV(value: number) {
     this._AV = value;
+    this.updateRedisStore('v', value || 0);
   }
 
   get gapFilled(): boolean {
@@ -185,6 +202,9 @@ class Security {
   }
   set gapFilled(value: boolean) {
     this._gapFilled = value;
+    if (value) {
+      this.updateRedisStore('g', 0);
+    }
   }
 
   get gap(): number {
@@ -192,6 +212,9 @@ class Security {
   }
   set gap(value: number) {
     this._gap = value;
+    if (!this.gapFilled) {
+      this.updateRedisStore('g', parseFloat((value || 0).toFixed(2)));
+    }
   }
 
   get luld(): AlpacaLULD {
@@ -199,6 +222,7 @@ class Security {
   }
   set luld(value: AlpacaLULD) {
     this._luld = value;
+    this.updateRedisStore('ud', value ? [value.up, value.down] : null);
   }
 
   get halt(): AlpacaHalt {
@@ -206,6 +230,7 @@ class Security {
   }
   set halt(value: AlpacaHalt) {
     this._halt = value;
+    this.updateRedisStore('h', !!value);
   }
 
   get lastHaltAt(): number {
@@ -213,6 +238,7 @@ class Security {
   }
   set lastHaltAt(value: number) {
     this._lastHaltAt = value;
+    this.updateRedisStore('lht', value);
   }
 
   get squeeze(): TFObject<any> {
@@ -338,8 +364,14 @@ class Security {
   ) {
     this.symbol = symbol;
     this.name = name;
+
+    this.discoveryRedisUpdater = DI_container.get(DI_TOKENS.discoveryRedisUpdater);
+    this.updateRedisStore('s', symbol);
+
     this.sector = sector;
+    this.float = 0;
     this.industry = industry;
+    this.marketCap = 0;
     this.ipoYear = ipoYear;
     this.exchange = exchange;
     this.indices = indices;
@@ -352,6 +384,7 @@ class Security {
     this.latestLow = latestLow;
     this.highCount = highCount;
     this.lowCount = lowCount;
+    this.priorDayLast = 0;
     this.avgVolume = avgVolume;
     this.UV = UV;
     this.UV1m = 0;
@@ -374,6 +407,12 @@ class Security {
     this.sic_code = sic_code;
     this.sic_desc = sic_desc;
     this.list_date = list_date;
+    this.gapFilled = false;
+    this.gap = 0;
+    this.halt = null;
+    this.luld = null;
+    this.lastHaltAt = null;
+
     this.VWAP = {
       '1m': 0,
       '5m': 0,
@@ -503,6 +542,10 @@ class Security {
     }
 
     this.fetchRedisData();
+  }
+
+  updateRedisStore(field: string, value: any, timeframe = null) {
+    this.discoveryRedisUpdater.storeData(this.symbol, field, value);
   }
 
   isTrending(config: any) {

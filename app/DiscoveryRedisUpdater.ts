@@ -25,12 +25,14 @@ class DiscoveryRedisUpdater {
 
   storeData (symbol: string, field: string, data: any) {
     if (this.discoveryRedisUpdateProcess) {
-      const message: DiscoveryRedisUpdateMsg = {
-        symbol,
-        field,
-        data
-      };
-      this.discoveryRedisUpdateProcess.send(message);
+      if (symbol && field) {
+        const message: DiscoveryRedisUpdateMsg = {
+          symbol,
+          field,
+          data
+        };
+        this.discoveryRedisUpdateProcess.send(message);
+      }
     }
   }
 }
