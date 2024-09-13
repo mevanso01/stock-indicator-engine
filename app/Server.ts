@@ -39,6 +39,7 @@ import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 import NewsFilterClient from './NewsFilterClient';
 import RedisServiceClient from '../services/RedisServiceClient';
+import DiscoveryRedisClient from '../services/DiscoveryRedisClient';
 import ClosePriceFetcher = require('./ClosePriceFetcher');
 
 import SignificanceFilter = require('../datastream/SignificanceFilter');
@@ -108,14 +109,18 @@ class Server {
     // Register RedisServiceClient in container
     const redisServiceClient = new RedisServiceClient();
     DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
+    redisServiceClient.initClient();
+
+    // Register DiscoveryRedisClient in container
+    const discoveryRedisClient = new DiscoveryRedisClient();
+    DI_container.bind(DI_TOKENS.discoveryRedisClient).toConstant(discoveryRedisClient);
+    discoveryRedisClient.init();
 
     this.securityDatastore = new SecurityDatastore();
     this.securityDatastore.loadDefaultSymbols(config);
 
     this.newsFilterClient = new NewsFilterClient(this.securityDatastore);
     this.newsFilterClient.connect();
-
-    redisServiceClient.initClient();
 
     this.siccodeMap = new SiccodeMap();
 

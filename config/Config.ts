@@ -162,6 +162,18 @@ const config = convict({
     default: 6379,
     env: "REDIS_PORT"
   },
+  discoveryRedisHost: {
+    doc: "Discovery Redis server host url.",
+    format: "url",
+    default: "127.0.0.1",
+    env: "DISCOVERY_REDIS_HOST"
+  },
+  discoveryRedisPort: {
+    doc: "Discovery Redis server port.",
+    format: "port",
+    default: 6379,
+    env: "DISCOVERY_REDIS_PORT"
+  },
 });
 
 config.loadFile("./config/defaults/symbols.json");
