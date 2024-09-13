@@ -330,9 +330,8 @@ class Security {
     this._VWAP = value;
   }
   VWAPTF(timeframe: string, value: any) {
-    const prevValue = this._VWAP[timeframe];
-    this._VWAP[timeframe] = value;
-    if (prevValue != value) {
+    if (value != this._VWAP[timeframe]) {
+      this._VWAP[timeframe] = value;
       this.updateVWapDist(timeframe);
     }
   }
@@ -345,6 +344,7 @@ class Security {
   }
   VWAP_DISTTF(timeframe: string, value: any) {
     if (value != this._VWAP_DIST[timeframe]) {
+      this._VWAP_DIST[timeframe] = value;
       const realtimeUpdate: RealtimeUpdateChunk = {
         type: "vwap_dist",
         symbol: this.symbol,
@@ -353,8 +353,9 @@ class Security {
       };
       const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
       rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore(this.getVWapFieldName(timeframe), value)
     }
-    this._VWAP_DIST[timeframe] = value;
   }
 
 
@@ -1296,20 +1297,7 @@ class Security {
     return totData;
   }
 
-  getVWapList(timeframe = null) {
-    const totData = {
-      vw1m: parseFloat((this.VWAP_DIST["1m"] || 0).toFixed(2)),
-      vw5m: parseFloat((this.VWAP_DIST["5m"] || 0).toFixed(2)),
-      vw15m: parseFloat((this.VWAP_DIST["15m"] || 0).toFixed(2)),
-      vw30m: parseFloat((this.VWAP_DIST["30m"] || 0).toFixed(2)),
-      vw1h: parseFloat((this.VWAP_DIST["1h"] || 0).toFixed(2)),
-      vw2h: parseFloat((this.VWAP_DIST["2h"] || 0).toFixed(2)),
-      vw4h: parseFloat((this.VWAP_DIST["4h"] || 0).toFixed(2)),
-      vw: parseFloat((this.VWAP_DIST["1d"] || 0).toFixed(2)),
-      vw1W: parseFloat((this.VWAP_DIST["1w"] || 0).toFixed(2)),
-      vw1M: parseFloat((this.VWAP_DIST["1mo"] || 0).toFixed(2)),
-    }
-
+  getVWapFieldName(timeframe: string) {
     const tfFieldMap = {
       '1m': 'vw1m',
       '5m': 'vw5m',
@@ -1322,11 +1310,20 @@ class Security {
       '1w': 'vw1W',
       '1mo': 'vw1M'
     }
+    return tfFieldMap[timeframe];
+  }
 
+  getVWapList(timeframe = null) {
     if (timeframe) {
       return {
-        vw: totData[tfFieldMap[timeframe]]
+        vw: this.VWAP_DIST[timeframe]
       }
+    }
+
+    const totData = {};
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      totData[this.getVWapFieldName(tf)] = this.VWAP_DIST[tf];
     }
 
     return totData;
