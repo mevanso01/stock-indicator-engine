@@ -78,6 +78,7 @@ class Security {
   private _squeeze: TFObject<any> = null;
   private _trend: TFObject<Array<any>> = null;
   private _atr: TFObject<any> = null;
+  private _atrDist: TFObject<any> = null;
 
   lastHistory: Array<SecurityPriceHistoryItem>;    // Array of price change history for the last 4 hours today, unique by minute
   last1MHistory: Array<any> = null;   // daily close price data for last 1 month
@@ -141,11 +142,13 @@ class Security {
     return this._lastTradePrice;
   }
   set lastTradePrice(value: number) {
-    const prevValue = this._lastTradePrice;
-    this._lastTradePrice = value;
-    this.updateRedisStore('l', value);
-    if (prevValue != value) {
+    if (value != this._lastTradePrice) {
+      this._lastTradePrice = value;
+
+      this.updateRedisStore('l', value);
+
       this.updateVWapDist();
+      this.updateATRDist();
     }
   }
 
@@ -249,6 +252,7 @@ class Security {
   }
   squeezeTF(timeframe: string, value: any) {
     if (value != this._squeeze[timeframe]) {
+      this._squeeze[timeframe] = value;
       const realtimeUpdate: RealtimeUpdateChunk = {
         type: "squeeze",
         symbol: this.symbol,
@@ -257,8 +261,9 @@ class Security {
       };
       const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
       rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('z', this.getSqueeze());
     }
-    this._squeeze[timeframe] = value;
   }
 
   get trend(): TFObject<Array<any>> {
@@ -269,6 +274,7 @@ class Security {
   }
   trendTF(timeframe: string, value: Array<any>) {
     if (JSON.stringify(value) != JSON.stringify(this._trend[timeframe])) {
+      this._trend[timeframe] = value;
       const realtimeUpdate: RealtimeUpdateChunk = {
         type: "trend",
         symbol: this.symbol,
@@ -277,8 +283,9 @@ class Security {
       };
       const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
       rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('st', this.getTrend());
     }
-    this._trend[timeframe] = value;
   }
 
   get atr(): TFObject<any> {
@@ -289,16 +296,31 @@ class Security {
   }
   atrTF(timeframe: string, value: any) {
     if (value != this._atr[timeframe]) {
+      this._atr[timeframe] = value;
+      this.updateATRDist(timeframe);
+    }
+  }
+
+  get atrDist(): TFObject<any> {
+    return this._atrDist;
+  }
+  set atrDist(value: TFObject<any>) {
+    this._atrDist = value;
+  }
+  atrDistTF(timeframe: string, value: any) {
+    if (value != this._atrDist[timeframe]) {
+      this._atrDist[timeframe] = value;
       const realtimeUpdate: RealtimeUpdateChunk = {
         type: "atr",
         symbol: this.symbol,
         timeframe,
-        value,
+        value: this.getATR(timeframe),
       };
       const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
       rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('tr', this.getATR());
     }
-    this._atr[timeframe] = value;
   }
 
   get VWAP(): TFObject<any> {
@@ -450,6 +472,18 @@ class Security {
       '1mo': '-'
     };
     this.atr = {
+      '1m': 0,
+      '5m': 0,
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': 0,
+      '1w': 0,
+      '1mo': 0
+    };
+    this.atrDist = {
       '1m': 0,
       '5m': 0,
       '15m': 0,
@@ -1347,8 +1381,7 @@ class Security {
     const res = [];
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
-      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
-      res.push(this.getATRForTimeframe(tfTransformed))
+      res.push(this.atrDist[tf]);
     }
     if (timeframe) {
       return res[0];
@@ -1372,6 +1405,14 @@ class Security {
     }
 
     return res;
+  }
+
+  updateATRDist(timeframe = null) {
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
+      this.atrDistTF(tf, this.getATRForTimeframe(tfTransformed));
+    }
   }
 
   getTrend(timeframe = null) {
