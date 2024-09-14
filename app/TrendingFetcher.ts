@@ -41,7 +41,7 @@ class TrendingFetcher {
               if (security != null) {
                 security.lastTrendingAt = new Date();
 
-                await this._securityDatastore.setSecurity(security);
+                this._securityDatastore.setSecurity(security);
               }
             }
           });

@@ -69,7 +69,6 @@ app.use(expressJwt({
     /api[/]stats[/].*/,
     '/api/stats/',
     '/api/filtered-alert',
-    '/api/backup',
     '/api/connect',
     '/api/reset',
     '/api/daily_reset'

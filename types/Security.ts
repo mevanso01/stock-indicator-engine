@@ -15,6 +15,8 @@ import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
 import { SecurityAggItem } from './SecurityAggItem';
 
+import config = require('../config/Config');
+
 import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased } from '../utils/Helper';
 
 import { getSnapshotBars, getStockSplit } from '../app/Api'
@@ -36,7 +38,8 @@ class Security {
   ipoYear: number;
   exchange: string;
   indices: Array<string>;
-  lastTrendingAt: Date;
+  private _lastTrendingAt: Date;
+  private _isTrending: boolean;
   list_date: string;
   private _lastNewsAt: string = null;
 
@@ -112,6 +115,24 @@ class Security {
   set float(value: number) {
     this._float = value;
     this.updateRedisStore('f', value);
+  }
+
+  get lastTrendingAt(): Date {
+    return this._lastTrendingAt;
+  }
+  set lastTrendingAt(value: Date) {
+    this._lastTrendingAt = value;
+    this.updateIsTrending();
+  }
+
+  get isTrending(): boolean {
+    return this._isTrending;
+  }
+  set isTrending(value: boolean) {
+    if (value != this._isTrending) {
+      this._isTrending = value;
+      this.updateRedisStore('t', this._isTrending);
+    }
   }
 
   get lastNewsAt(): string {
@@ -399,6 +420,7 @@ class Security {
     this.exchange = exchange;
     this.indices = indices;
     this.lastTrendingAt = lastTrendingAt;
+    this.isTrending = false;
     this.yearHigh = yearHigh;
     this.yearLow = yearLow;
     this.dailyHigh = dailyHigh;
@@ -581,17 +603,6 @@ class Security {
 
   updateRedisStore(field: string, value: any, timeframe = null) {
     this.discoveryRedisUpdater.storeData(this.symbol, field, value);
-  }
-
-  isTrending(config: any) {
-    if (
-      this.lastTrendingAt != null &&
-      Date.now() - this.lastTrendingAt.valueOf() <
-        config.get("trendingStatusCacheTime")
-    ) {
-      return true;
-    }
-    return false;
   }
 
   async fetchAggHistoryDetails(params: any = {}) {
@@ -1817,8 +1828,24 @@ class Security {
     return ratio;
   }
 
+  updateIsTrending() {
+    if (
+      this.lastTrendingAt != null &&
+      Date.now() - this.lastTrendingAt.valueOf() <
+        config.get("trendingStatusCacheTime")
+    ) {
+      this.isTrending = true;
+    } else {
+      this.isTrending = false;
+    }
+  }
+
   hasTradeToday() {
     return Array.isArray(this.lastHistory) && this.lastHistory.length > 0;
+  }
+
+  performScheduledUpdate() {
+    this.updateIsTrending();
   }
 }
 

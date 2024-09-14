@@ -387,13 +387,6 @@ class Server {
       }
     })
 
-    this.app.post('/api/backup', async (req, res) => {
-      await this.securityDatastore.saveAll()
-      res.send({
-        status: 'success'
-      })
-    })
-
     this.app.post('/api/backup_discovery', async (req, res) => {
       this.backupDiscoveryData();
       res.send({
@@ -573,6 +566,8 @@ class Server {
     // TODO: seed symbols again using https://polygon.io/docs/#get_v1_meta_symbols__symbol__company_anchor
 
     this.initPolygon();
+
+    this.securityDatastore.initScheduledUpdate();
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
@@ -774,7 +769,7 @@ class Server {
         e: security.sector,
         f: security.float || this.securityDatastore.getFloat(security.symbol),
         sr: this.securityDatastore.getShortRatio(security.symbol),
-        t: security.isTrending(config),
+        t: security.isTrending,
         n: security.lastNewsAt || "",
         g: security.gapFilled ? 0 : parseFloat((security.gap || 0).toFixed(2)),           // Gap $
         z: security.getSqueeze(timeframe),                           // squeeze

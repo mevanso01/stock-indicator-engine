@@ -196,10 +196,13 @@ class SecurityDatastore {
     return this._monthlyBaseData.filter(ss => ss.s3Key === this._monthlyBaseKey)[0];
   }
 
-  async saveAll() {
-    await MongoSecurity.deleteMany({})
-    await MongoSecurity.insertMany(this._symbolsToSecurities.values())
-    console.info('All Securities Saved!')
+  initScheduledUpdate() {
+    // 1 minute interval
+    setInterval(() => {
+      this.forEach(security => {
+        security.performScheduledUpdate();
+      });
+    }, 1000 * 60);
   }
 }
 
