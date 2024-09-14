@@ -81,7 +81,6 @@ class Server {
   rtStream: Stream.Transform;
   haltLULDStream: Stream.Transform;   // Process Alpaca Halt | LULD events
   app: any;
-  marketOpen = false;
   polygonStatus = null;
   indicesFetcher: IndicesFetcher;
   yearHighLowFetcher: YearHighLowFetcher;
@@ -132,7 +131,7 @@ class Server {
           cpu_usage: v,
           free_memory,
           polygon: this.polygonStatus,
-          market_open: this.marketOpen,
+          market_open: marketWatcher.marketOpen,
           polygon_status,
           reset_date: this.resetDate ? this.resetDate.toUTCString() : 'null',
           ds_reset_date: this.securityDatastore._resetDate ? this.securityDatastore._resetDate.toUTCString() : 'null',
@@ -511,7 +510,6 @@ class Server {
 
     if (process.env.NODE_ENV === 'production') {
       this.init();
-      this.watchMarketStatus()
     }
   }
 
@@ -571,12 +569,6 @@ class Server {
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
-  }
-
-  watchMarketStatus() {
-    marketWatcher.on('market-status', status => {
-      this.marketOpen = status;
-    })
   }
 
   initPolygon() {
@@ -644,7 +636,7 @@ class Server {
     }
 
     const handleAggMessage = (agg) => {
-      if (this.marketOpen) { // receive only market open
+      if (marketWatcher.marketOpen) { // receive only market open
         this.receiveAggregate(Aggregate.create(agg))
       }
     }
@@ -732,7 +724,7 @@ class Server {
         !s.symbol.includes("=") &&
         !s.symbol.includes("+") &&
         !s.symbol.includes("-")) {
-        if (!this.marketOpen) { // Only return symbols with the valid avgVolume
+        if (!marketWatcher.marketOpen) { // Only return symbols with the valid avgVolume
           should_include = true
         } else if (s.avgVolume > 0 || s.hasTradeToday()) {
           should_include = true;
@@ -892,11 +884,11 @@ class Server {
   }
 
   async backupDiscoveryJson() {
-    if (!this.marketOpen && !this.hasChangesForDiscoveryJsonUpdate) {
+    if (!marketWatcher.marketOpen && !this.hasChangesForDiscoveryJsonUpdate) {
       return;
     }
 
-    this.hasChangesForDiscoveryJsonUpdate = this.marketOpen;
+    this.hasChangesForDiscoveryJsonUpdate = marketWatcher.marketOpen;
 
     try {
       const data = await this.getDiscoveryData();
@@ -918,11 +910,11 @@ class Server {
   }
 
   async backupMonthlyDiscovery() {
-    if (!this.marketOpen && !this.hasChangesForMonthlyDiscoveryBackup) {
+    if (!marketWatcher.marketOpen && !this.hasChangesForMonthlyDiscoveryBackup) {
       return;
     }
 
-    this.hasChangesForMonthlyDiscoveryBackup = this.marketOpen;
+    this.hasChangesForMonthlyDiscoveryBackup = marketWatcher.marketOpen;
 
     for (const sset of this.securityDatastore._monthlyBaseData) {
       const command: DiscoveryJsonUpdateCommand = {

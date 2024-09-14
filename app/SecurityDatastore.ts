@@ -7,11 +7,11 @@ import {
   GetObjectCommand
 } from '@aws-sdk/client-s3';
 
-import Security = require("../types/Security");
-import MongoSecurity = require('../mongoose/security');
+import marketWatcher from './MarketWatcher';
 import SecuritySet = require('./SecuritySet');
+import Security = require("../types/Security");
 
-const s3          = new S3({ region: 'us-east-1' });
+const s3 = new S3({ region: 'us-east-1' });
 
 class SecurityDatastore {
   _symbolsToSecurities: _Map<string, Security> = new _Map<string, Security>();
@@ -199,9 +199,11 @@ class SecurityDatastore {
   initScheduledUpdate() {
     // 1 minute interval
     setInterval(() => {
-      this.forEach(security => {
-        security.performScheduledUpdate();
-      });
+      if (marketWatcher.marketOpen) {
+        this.forEach(security => {
+          security.performScheduledUpdate();
+        });
+      }
     }, 1000 * 60);
   }
 }
