@@ -38,10 +38,12 @@ class Security {
   ipoYear: number;
   exchange: string;
   indices: Array<string>;
+  list_date: string;
   private _lastTrendingAt: Date;
   private _isTrending: boolean;
   private _lastNewsAt: string = null;
-  list_date: string;
+  private _gapFilled = false;
+  private _gap = 0;
 
   private _lastTradePrice = 0; // Price
   private _priorDayLast: number;
@@ -55,6 +57,7 @@ class Security {
   private _highCount = 0;
   private _lowCount = 0;
   private _momentum: TFObject<number>;
+  private _tradeCount: TFObject<Array<number>>;
 
   private _moneyFlow: TFObject<Array<number>>;
   private _realVol: TFObject<Array<number>>;
@@ -72,9 +75,6 @@ class Security {
   private _AV = 0;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
-
-  private _gapFilled = false;
-  private _gap = 0;
 
   private _luld: AlpacaLULD = null;
   private _halt: AlpacaHalt = null;
@@ -471,6 +471,27 @@ class Security {
     }
   }
 
+  get tradeCount(): TFObject<Array<number>> {
+    return this._tradeCount;
+  }
+  set tradeCount(value: TFObject<Array<number>>) {
+    this._tradeCount = value;
+  }
+  tradeCountTF(timeframe: string, value: Array<number>) {
+    if (JSON.stringify(value) != JSON.stringify(this._tradeCount[timeframe])) {
+      this._tradeCount[timeframe] = value;
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "tradecount",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('tc', this.getTradeCount())
+    }
+  }
 
   constructor(
     symbol: string,
@@ -710,6 +731,18 @@ class Security {
     this.volAvgData = {};
     this.splitHistory = [];
 
+    this.tradeCount = {
+      '1m': [0, 0],
+      '5m': [0, 0],
+      '15m': [0, 0],
+      '30m': [0, 0],
+      '1h': [0, 0],
+      '2h': [0, 0],
+      '4h': [0, 0],
+      '1d': [0, 0],
+      '1w': [0, 0],
+      '1mo': [0, 0]
+    }
     this.tradeCountStatus = {
       '1m': null,
       '5m': null,
@@ -820,6 +853,8 @@ class Security {
       this.updateVWapDist("1mo");
       this.updatePriceDist("1w");
       this.updatePriceDist("1mo");
+      this.updateTradeCount("1w");
+      this.updateTradeCount("1mo");
     } catch (e) {
       console.log(this.constructor.name, 'fetchAggHistoryDetails Error:', this.symbol, e);
     }
@@ -1018,6 +1053,7 @@ class Security {
       for (const tf of timeframes) {
         if (this.tradeCountStatus[tf]) {
           this.tradeCountStatus[tf].cnt += count;
+          this.updateTradeCount(tf);
         }
       }
     } catch (e) {
@@ -1690,8 +1726,8 @@ class Security {
     return res;
   }
 
-  getTradeCount(timeframe = null) {
-    const res = [];
+  updateTradeCount(timeframe = null) {
+    try {
     const now = new Date();
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
@@ -1745,7 +1781,18 @@ class Security {
           dist = parseFloat(dist.toFixed(2));
         }
       }
-      res.push([count, dist]);
+      this.tradeCountTF(timeframe, [count, dist])
+    }
+    } catch (err) {
+      console.log(this.constructor.name, 'updateTradeCount Error', err);
+    }
+  }
+
+  getTradeCount(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      res.push(this.tradeCount[tf]);
     }
     if (timeframe) {
       return res[0];
@@ -1931,6 +1978,7 @@ class Security {
     this.updatePriceDist();
     this.updateMomentum();
     this.updateMoneyFlow();
+    this.updateTradeCount();
   }
 }
 

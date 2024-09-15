@@ -58,6 +58,8 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       const updateItem = this.getUpdateItem(chunk.symbol);
       if (chunk.type === 'momentum') {
         updateItem.momentum = []         // This means to populate momentum for this symbol in the buffer
+      } else if (chunk.type === 'tradecount') {
+        updateItem.tradecount = [];
       } else if (chunk.type === 'moneyflow') {
         updateItem.moneyflow = [];
       } else if (chunk.type === 'realvol') {
@@ -106,6 +108,9 @@ class RealtimeUpdateBatcher extends Stream.Transform {
             momentum['m1'],
             momentum['m5']
           ]
+        }
+        if (updateItem.tradecount) {
+          updateItem.tradecount = security.getTradeCount();
         }
         if (updateItem.volume) {
           updateItem.volume = security.getMoneyFlow(null, true);

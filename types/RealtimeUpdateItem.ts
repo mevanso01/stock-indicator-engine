@@ -3,6 +3,7 @@ export type RealtimeUpdateItem = {
   price?: number;
   price_dist?: Array<Array<number>>;
   momentum?: Array<number>;
+  tradecount?: Array<Array<number>>;
   volume?: Array<number>;
   moneyflow?: Array<number>;
   halt?: 1 | -1;
@@ -15,7 +16,7 @@ export type RealtimeUpdateItem = {
 }
 
 export type RealtimeUpdateChunk = {
-  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol';
+  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount';
   symbol: string;
   timeframe: string;
   value: any;
