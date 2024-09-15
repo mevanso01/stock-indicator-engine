@@ -94,7 +94,7 @@ class RealtimeUpdateBatcher extends Stream.Transform {
           updateItem.price_dist = priceDist as Array<Array<number>>;
         }
         if (updateItem.momentum) {
-          const momentum = security.getMomentumList(this.securityDatastore);
+          const momentum = security.getMomentumList();
           updateItem.momentum = [
             momentum['m15'],
             momentum['m30'],

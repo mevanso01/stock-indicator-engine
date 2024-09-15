@@ -115,7 +115,9 @@ class Server {
     DI_container.bind(DI_TOKENS.discoveryRedisUpdater).toConstant(discoveryRedisUpdater);
     discoveryRedisUpdater.init();
 
+    // Register SecurityDatastore in container
     this.securityDatastore = new SecurityDatastore();
+    DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
     this.securityDatastore.loadDefaultSymbols(config);
 
     this.newsFilterClient = new NewsFilterClient(this.securityDatastore);
@@ -755,7 +757,7 @@ class Server {
         lh: (security.latestHigh || {}).price || 0,         // latest high price
         ll: (security.latestLow || {}).price || 0,          // latest low price
         pl: security.priorDayLast,                          // prior day last
-        ...security.getMomentumList(this.securityDatastore, timeframe),
+        ...security.getMomentumList(timeframe),
         // ...security.getUVolList(timeframe),
         ...security.getVWapList(timeframe),
         e: security.sector,

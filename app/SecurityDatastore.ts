@@ -102,6 +102,11 @@ class SecurityDatastore {
           const item = json[i];
           const symbol = item['symbol'];
           this._symbols.set(symbol, item)
+
+          const security = this.getSecurity(symbol);
+          if (security) {
+            security.shortRatio = item.short_ratio || 0;
+          }
         }
       })
       .catch(err => {

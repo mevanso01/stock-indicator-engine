@@ -35,6 +35,7 @@ class Security {
   industry: string;
   private _marketCap: number;
   private _float: number;
+  private _shortRatio: number;
   ipoYear: number;
   exchange: string;
   indices: Array<string>;
@@ -115,6 +116,14 @@ class Security {
   set float(value: number) {
     this._float = value;
     this.updateRedisStore('f', value);
+  }
+
+  get shortRatio(): number {
+    return this._shortRatio;
+  }
+  set shortRatio(value: number) {
+    this._shortRatio = value;
+    this.updateRedisStore('sr', value);
   }
 
   get lastTrendingAt(): Date {
@@ -414,6 +423,7 @@ class Security {
 
     this.sector = sector;
     this.float = 0;
+    this.shortRatio = DI_container.get(DI_TOKENS.datastore).getShortRatio(symbol);
     this.industry = industry;
     this.marketCap = 0;
     this.ipoYear = ipoYear;
@@ -1176,7 +1186,7 @@ class Security {
     return totData;
   }
 
-  getMomentumList(securityDatastore: SecurityDatastore, timeframe = null) {
+  getMomentumList(timeframe = null) {
     const now = new Date();
     let prior240Last = null;
     let prior120Last = null;
@@ -1221,6 +1231,7 @@ class Security {
     let m1w = 0;
     let m1m = 0;
 
+    const securityDatastore = DI_container.get(DI_TOKENS.datastore);
     const monthlyBaseData = securityDatastore.getMonthlyBaseData()
     const weeklyBaseData = securityDatastore.getWeeklyBaseData()
 
