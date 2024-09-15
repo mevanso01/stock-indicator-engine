@@ -54,6 +54,7 @@ class Security {
   private _latestLow: Trade = null;
   private _highCount = 0;
   private _lowCount = 0;
+  private _momentum: TFObject<number>;
 
   private _avgVolume = 0;    // Average volume
   UV = 0;           // Unusual volume: 1 day
@@ -211,7 +212,20 @@ class Security {
     this._lowCount = value;
     this.updateRedisStore('lc', value || 0);
   }
-  
+
+  get momentum(): TFObject<number> {
+    return this._momentum;
+  }
+  set momentum(value: TFObject<number>) {
+    this._momentum = value;
+  }
+  momentumTF(timeframe: string, value: number) {
+    if (value !== this._momentum[timeframe]) {
+      this._momentum[timeframe] = value;
+      this.updateRedisStore(this.getMomentumFieldName(timeframe), value);
+    }
+  }
+
   get latestHigh(): Trade {
     return this._latestHigh;
   }
@@ -493,6 +507,18 @@ class Security {
       '1d': [0, 0],
       '1w': [0, 0],
       '1mo': [0, 0]
+    }
+    this.momentum = {
+      '1m': 0,
+      '5m': 0,
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': 0,
+      '1w': 0,
+      '1mo': 0
     }
     this.VWAP = {
       '1m': 0,
@@ -1139,81 +1165,7 @@ class Security {
     }
   }
 
-  getMomentumList(timeframe = null) {
-    const now = new Date();
-    let prior240Last = null;
-    let prior120Last = null;
-    let prior60Last = null;
-    let prior30Last = null;
-    let prior15Last = null;
-    let prior5Last = null;
-    let prior1Last = null;
-    const prior240timeWindowEnd = moment(now).subtract(240, 'minutes').set('seconds', 60);
-    const prior120timeWindowEnd = moment(now).subtract(120, 'minutes').set('seconds', 60);
-    const prior60timeWindowEnd = moment(now).subtract(60, 'minutes').set('seconds', 60);
-    const prior30timeWindowEnd = moment(now).subtract(30, 'minutes').set('seconds', 60);
-    const prior15timeWindowEnd = moment(now).subtract(15, 'minutes').set('seconds', 60);
-    const prior5timeWindowEnd = moment(now).subtract(5, 'minutes').set('seconds', 60);
-    const prior1timeWindowEnd = moment(now).subtract(1, 'minutes').set('seconds', 60);
-    for (let i = 0 ; i < this.lastHistory.length ; i ++) {
-      const item = this.lastHistory[i];
-      const mItemTime = moment(item.time);
-      if (prior240timeWindowEnd.isAfter(mItemTime)) {
-        prior240Last = item;
-      }
-      if (prior120timeWindowEnd.isAfter(mItemTime)) {
-        prior120Last = item;
-      }
-      if (prior60timeWindowEnd.isAfter(mItemTime)) {
-        prior60Last = item;
-      }
-      if (prior30timeWindowEnd.isAfter(mItemTime)) {
-        prior30Last = item;
-      }
-      if (prior15timeWindowEnd.isAfter(mItemTime)) {
-        prior15Last = item;
-      }
-      if (prior5timeWindowEnd.isAfter(mItemTime)) {
-        prior5Last = item;
-      }
-      if (prior1timeWindowEnd.isAfter(mItemTime)) {
-        prior1Last = item;
-      }
-    }
-    const momentum = this.highCount - this.lowCount;
-    let m1w = 0;
-    let m1m = 0;
-
-    const securityDatastore = DI_container.get(DI_TOKENS.datastore);
-    const monthlyBaseData = securityDatastore.getMonthlyBaseData()
-    const weeklyBaseData = securityDatastore.getWeeklyBaseData()
-
-    if (monthlyBaseData) {
-      const m_security = monthlyBaseData.getSecurity(this.symbol);
-      if (m_security) {
-        m1m = m_security.hc - m_security.lc;
-      }
-    }
-    if (weeklyBaseData) {
-      const w_security = weeklyBaseData.getSecurity(this.symbol);
-      if (w_security) {
-        m1w = w_security.hc - w_security.lc;
-      }
-    }
-
-    const totData = {
-      m240: prior240Last ? prior240Last.highCount - prior240Last.lowCount : 0,
-      m120: prior120Last ? prior120Last.highCount - prior120Last.lowCount : 0,
-      m60: prior60Last ? prior60Last.highCount - prior60Last.lowCount : 0,
-      m30: prior30Last ? prior30Last.highCount - prior30Last.lowCount : 0,
-      m15: prior15Last ? prior15Last.highCount - prior15Last.lowCount : 0,
-      m5: prior5Last ? prior5Last.highCount - prior5Last.lowCount : 0,
-      m1: prior1Last ? prior1Last.highCount - prior1Last.lowCount : 0,
-      m: momentum,
-      m1m,
-      m1w
-    };
-
+  getMomentumFieldName(timeframe: string) {
     const tfFieldMap = {
       '1m': 'm1',
       '5m': 'm5',
@@ -1226,14 +1178,74 @@ class Security {
       '1w': 'm1w',
       '1mo': 'm1m'
     }
+    return tfFieldMap[timeframe];
+  }
 
+  getMomentumList(timeframe = null) {
     if (timeframe) {
       return {
-        m: totData[tfFieldMap[timeframe]]
+        m: this.momentum[timeframe]
       }
     }
 
+    const totData = {};
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      totData[this.getMomentumFieldName(tf)] = this.momentum[tf];
+    }
+
     return totData;
+  }
+
+  updateMomentum(timeframe = null) {
+    try {
+      const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+
+      const now = new Date();
+
+      for (const tf of timeframes) {
+        if (tf === '1mo') {
+          let m1m = 0;
+          const securityDatastore = DI_container.get(DI_TOKENS.datastore);
+          const monthlyBaseData = securityDatastore.getMonthlyBaseData();
+          if (monthlyBaseData) {
+            const m_security = monthlyBaseData.getSecurity(this.symbol);
+            if (m_security) {
+              m1m = m_security.hc - m_security.lc;
+            }
+          }
+          this.momentumTF(tf, m1m);
+        } else if (tf === '1w') {
+          let m1w = 0;
+          const securityDatastore = DI_container.get(DI_TOKENS.datastore);
+          const weeklyBaseData = securityDatastore.getWeeklyBaseData()
+          if (weeklyBaseData) {
+            const w_security = weeklyBaseData.getSecurity(this.symbol);
+            if (w_security) {
+              m1w = w_security.hc - w_security.lc;
+            }
+          }
+          this.momentumTF(tf, m1w);
+        } else if (tf === '1d') {
+          this.momentumTF(tf, this.highCount - this.lowCount);
+        } else {
+          let priorLast = null;
+          const priortimeWindowEnd = moment(now).subtract(getMinutesForTimeframe(tf), 'minutes').set('seconds', 60);
+          for (let i = 0 ; i < this.lastHistory.length ; i ++) {
+            const item = this.lastHistory[i];
+            const mItemTime = moment(item.time);
+            if (priortimeWindowEnd.isAfter(mItemTime)) {
+              priorLast = item;
+            } else {
+              break;
+            }
+          }
+          this.momentumTF(tf, priorLast ? priorLast.highCount - priorLast.lowCount : 0);
+        }
+      }
+    } catch (e) {
+      console.log(this.constructor.name, 'updateMomentum Error:', e);
+    }
   }
 
   getUVolList(timeframe = null) {
@@ -1819,6 +1831,7 @@ class Security {
   performScheduledUpdate() {
     this.updateIsTrending();
     this.updatePriceDist();
+    this.updateMomentum();
   }
 }
 

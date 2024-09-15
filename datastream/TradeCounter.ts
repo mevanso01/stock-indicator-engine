@@ -226,6 +226,8 @@ class TradeCounter extends Stream.Transform {
       }
     }
 
+    security.updateMomentum();
+
     this.rtStream.push(trade);
 
     done();
