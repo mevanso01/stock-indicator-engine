@@ -40,11 +40,11 @@ class Security {
   indices: Array<string>;
   private _lastTrendingAt: Date;
   private _isTrending: boolean;
-  list_date: string;
   private _lastNewsAt: string = null;
+  list_date: string;
 
-  private _priorDayLast: number;
   private _lastTradePrice = 0; // Price
+  private _priorDayLast: number;
   private _priceDist: TFObject<Array<number>>;
   yearHigh: number = null;
   yearLow: number = null;
@@ -56,6 +56,8 @@ class Security {
   private _lowCount = 0;
   private _momentum: TFObject<number>;
 
+  private _moneyFlow: TFObject<Array<number>>;
+  private _realVol: TFObject<Array<number>>;
   private _avgVolume = 0;    // Average volume
   UV = 0;           // Unusual volume: 1 day
   UV1m = 0;         // Unusual volume: 1 min
@@ -249,6 +251,50 @@ class Security {
   set latestLow(value: Trade) {
     this._latestLow = value;
     this.updateRedisStore('ll', value ? value.price : 0);
+  }
+
+  get moneyFlow(): TFObject<Array<number>> {
+    return this._moneyFlow;
+  }
+  set moneyFlow(value: TFObject<Array<number>>) {
+    this._moneyFlow = value;
+  }
+  moneyFlowTF(timeframe: string, value: Array<number>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._moneyFlow[timeframe])) {
+      this._moneyFlow[timeframe] = value;
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "moneyflow",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('mf', this.getMoneyFlow());
+    }
+  }
+
+  get realVol(): TFObject<Array<number>> {
+    return this._realVol;
+  }
+  set realVol(value: TFObject<Array<number>>) {
+    this._realVol = value;
+  }
+  realVolTF(timeframe: string, value: Array<number>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._realVol[timeframe])) {
+      this._realVol[timeframe] = value;
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "realvol",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('rv', this.getMoneyFlow(null, true));
+    }
   }
 
   get avgVolume(): number {
@@ -528,6 +574,30 @@ class Security {
       '1d': 0,
       '1w': 0,
       '1mo': 0
+    }
+    this.moneyFlow = {
+      '1m': [0, 0],
+      '5m': [0, 0],
+      '15m': [0, 0],
+      '30m': [0, 0],
+      '1h': [0, 0],
+      '2h': [0, 0],
+      '4h': [0, 0],
+      '1d': [0, 0],
+      '1w': [0, 0],
+      '1mo': [0, 0]
+    }
+    this.realVol = {
+      '1m': [0, 0],
+      '5m': [0, 0],
+      '15m': [0, 0],
+      '30m': [0, 0],
+      '1h': [0, 0],
+      '2h': [0, 0],
+      '4h': [0, 0],
+      '1d': [0, 0],
+      '1w': [0, 0],
+      '1mo': [0, 0]
     }
     this.VWAP = {
       '1m': 0,
@@ -1053,6 +1123,7 @@ class Security {
         if (tf === '1m' || tf === '5m') {
           this.updateVWapDist(tf);
         }
+        this.updateMoneyFlow(tf);
       }
     } catch (e) {
       console.log(this.constructor.name, 'onReceiveAgg error:', e);
@@ -1425,12 +1496,13 @@ class Security {
     return res;
   }
 
-  getMoneyFlow(timeframe = null, realVol = false) {
-    const res = [];
+  updateMoneyFlow(timeframe = null) {
+    try {
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       const data: Array<SecurityVolAggItem> = this.getMoneyFlowHistoryData(tf);
-      let item = [];
+      let itemRV = [];
+      let itemMF = [];
       try {
         if (data && Array.isArray(data) && data.length > 0) {
           if (tf === '1d') {
@@ -1452,30 +1524,47 @@ class Security {
               }
             }
           }
-          let val = data[0].v;
-          if (!realVol) {
-            val *= data[0].vw;
-          }
-          item.push(Number(val.toFixed(0)));
+          let valRV = data[0].v;
+          let valMF = data[0].v * data[0].vw;
+          itemRV.push(Number(valRV.toFixed(0)));
+          itemMF.push(Number(valMF.toFixed(0)));
           if (data.length > 1) {
-            let prev_val = data[1].v;
-            if (!realVol) {
-              prev_val *=  data[1].vw;
-            }
-            let dist: any = '-';
-            if (!prev_val) {
-              dist = !val ? 0 : 'Inf';
+            let prev_valRV = data[1].v;
+            let prev_valMF = data[1].v * data[1].vw;
+            let distRV: any = '-';
+            let distMF: any = '-';
+            if (!prev_valRV) {
+              distRV = !valRV ? 0 : 'Inf';
             } else {
-              dist = Number(((val - prev_val) / prev_val * 100).toFixed(2));
+              distRV = Number(((valRV - prev_valRV) / prev_valRV * 100).toFixed(2));
             }
-            item.push(dist);
+            if (!prev_valMF) {
+              distMF = !valMF ? 0 : 'Inf';
+            } else {
+              distMF = Number(((valMF - prev_valMF) / prev_valMF * 100).toFixed(2));
+            }
+            itemRV.push(distRV);
+            itemMF.push(distMF);
           }
         }
       } catch (err) {
         console.log('Security MoneyflowData', err);
-        item = [];
+        itemRV = [];
+        itemMF = [];
       }
-      res.push(item);
+      this.moneyFlowTF(tf, itemMF);
+      this.realVolTF(tf, itemRV);
+    }
+    } catch (err) {
+      console.log(this.constructor.name, 'updateMoneyFlow Error:', err);
+    }
+  }
+
+  getMoneyFlow(timeframe = null, realVol = false) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      res.push(realVol ? this.realVol[tf] : this.moneyFlow[tf]);
     }
     if (timeframe) {
       return res[0];
@@ -1841,6 +1930,7 @@ class Security {
     this.updateIsTrending();
     this.updatePriceDist();
     this.updateMomentum();
+    this.updateMoneyFlow();
   }
 }
 

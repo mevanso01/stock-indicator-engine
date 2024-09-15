@@ -42,6 +42,7 @@ class SnapShotFetcher {
         } else if (type === 'agg') {
           const { agg } = data;
           security.aggHistory[timeframe] = agg;
+          security.updateMoneyFlow(timeframe);
           this._securityDatastore.setSecurity(security);
         } else if (type === 'vwap') {
           // Only handle 15m ~ 1d timeframes

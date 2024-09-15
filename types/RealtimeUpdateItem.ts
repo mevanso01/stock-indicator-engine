@@ -15,7 +15,7 @@ export type RealtimeUpdateItem = {
 }
 
 export type RealtimeUpdateChunk = {
-  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum';
+  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol';
   symbol: string;
   timeframe: string;
   value: any;
