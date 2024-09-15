@@ -1,7 +1,6 @@
 ﻿import moment = require('moment-timezone');
 import Stream = require('stream');
 
-import SecurityDatastore = require("../app/SecurityDatastore");
 import DiscoveryRedisUpdater from '../app/DiscoveryRedisUpdater';
 
 import Trade = require("./Trade");
@@ -17,7 +16,7 @@ import { SecurityAggItem } from './SecurityAggItem';
 
 import config = require('../config/Config');
 
-import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased } from '../utils/Helper';
+import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe } from '../utils/Helper';
 
 import { getSnapshotBars, getStockSplit } from '../app/Api'
 
@@ -46,8 +45,7 @@ class Security {
 
   private _priorDayLast: number;
   private _lastTradePrice = 0; // Price
-  price_dist = 0;
-  dollar_dist = 0;
+  private _priceDist: TFObject<Array<number>>;
   yearHigh: number = null;
   yearLow: number = null;
   dailyHigh: number = null;
@@ -179,6 +177,22 @@ class Security {
 
       this.updateVWapDist();
       this.updateATRDist();
+    }
+  }
+
+  get priceDist(): TFObject<Array<number>> {
+    return this._priceDist;
+  }
+  set priceDist(value: TFObject<Array<number>>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._priceDist)) {
+      this._priceDist = value;
+      this.updateRedisStore('p', this.getPriceDistList());
+    }
+  }
+  priceDistTF(timeframe: string, value: Array<number>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._priceDist[timeframe])) {
+      this._priceDist[timeframe] = value;
+      this.updateRedisStore('p', this.getPriceDistList());
     }
   }
 
@@ -468,6 +482,18 @@ class Security {
     this.luld = null;
     this.lastHaltAt = null;
 
+    this.priceDist = {
+      '1m': [0, 0],
+      '5m': [0, 0],
+      '15m': [0, 0],
+      '30m': [0, 0],
+      '1h': [0, 0],
+      '2h': [0, 0],
+      '4h': [0, 0],
+      '1d': [0, 0],
+      '1w': [0, 0],
+      '1mo': [0, 0]
+    }
     this.VWAP = {
       '1m': 0,
       '5m': 0,
@@ -687,6 +713,8 @@ class Security {
 
       this.updateVWapDist("1w");
       this.updateVWapDist("1mo");
+      this.updatePriceDist("1w");
+      this.updatePriceDist("1mo");
     } catch (e) {
       console.log('Error Security fetchAggHistoryDetails', this.symbol, e);
     }
@@ -861,6 +889,11 @@ class Security {
         }
       }
       this.lastHistory.splice(0, spliceIndex);
+
+      this.updatePriceDist();
+
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(trade);
     } catch (e) {}
   }
 
@@ -1009,181 +1042,88 @@ class Security {
     } catch (e) {}
   }
 
-  async getPriceDistList(timeframe = null) {
-    if (!timeframe || timeframe === '1w' || timeframe === '1mo') {
-      if (!this.last1MHistory) {
-        await this.fetchAggHistoryDetails();
-      }
-    }
-
-    const res = {
-      p240: 0,
-      p120: 0,
-      p60: 0,
-      p30: 0,
-      p15: 0,
-      p5: 0,
-      p1: 0,
-      p1W: 0,
-      p1M: 0,
-    };
-    const dollarDist = {
-      p240: 0,
-      p120: 0,
-      p60: 0,
-      p30: 0,
-      p15: 0,
-      p5: 0,
-      p1: 0,
-      p1W: 0,
-      p1M: 0,
-    }
-    const now = new Date();
-
-    // For 4h, 2h, 1h, 30m, 15m, 5m, 1m timeframes
-    if (this.lastHistory.length) {
-      let prior240LastPrice = this.lastHistory[0].price;
-      let prior120LastPrice = this.lastHistory[0].price;
-      let prior60LastPrice = this.lastHistory[0].price;
-      let prior30LastPrice = this.lastHistory[0].price;
-      let prior15LastPrice = this.lastHistory[0].price;
-      let prior5LastPrice = this.lastHistory[0].price;
-      let prior1LastPrice = this.lastHistory[0].price;
-      const prior240timeWindowEnd = moment(now).subtract(240, 'minutes').set('seconds', 60);
-      const prior120timeWindowEnd = moment(now).subtract(120, 'minutes').set('seconds', 60);
-      const prior60timeWindowEnd = moment(now).subtract(60, 'minutes').set('seconds', 60);
-      const prior30timeWindowEnd = moment(now).subtract(30, 'minutes').set('seconds', 60);
-      const prior15timeWindowEnd = moment(now).subtract(15, 'minutes').set('seconds', 60);
-      const prior5timeWindowEnd = moment(now).subtract(5, 'minutes').set('seconds', 60);
-      const prior1timeWindowEnd = moment(now).subtract(1, 'minutes').set('seconds', 60);
-
-      for (let i = 1 ; i < this.lastHistory.length ; i ++) {
-        const item = this.lastHistory[i];
-        const mItemTime = moment(item.time);
-        if (prior240timeWindowEnd.isAfter(mItemTime)) {
-          prior240LastPrice = item.price;
-        }
-        if (prior120timeWindowEnd.isAfter(mItemTime)) {
-          prior120LastPrice = item.price;
-        }
-        if (prior60timeWindowEnd.isAfter(mItemTime)) {
-          prior60LastPrice = item.price;
-        }
-        if (prior30timeWindowEnd.isAfter(mItemTime)) {
-          prior30LastPrice = item.price;
-        }
-        if (prior15timeWindowEnd.isAfter(mItemTime)) {
-          prior15LastPrice = item.price;
-        }
-        if (prior5timeWindowEnd.isAfter(mItemTime)) {
-          prior5LastPrice = item.price;
-        }
-        if (prior1timeWindowEnd.isAfter(mItemTime)) {
-          prior1LastPrice = item.price;
-        }
-      }
-      res.p240 = (this.lastTradePrice - prior240LastPrice) / prior240LastPrice * 100;
-      res.p120 = (this.lastTradePrice - prior120LastPrice) / prior120LastPrice * 100;
-      res.p60 = (this.lastTradePrice - prior60LastPrice) / prior60LastPrice * 100;
-      res.p30 = (this.lastTradePrice - prior30LastPrice) / prior30LastPrice * 100;
-      res.p15 = (this.lastTradePrice - prior15LastPrice) / prior15LastPrice * 100;
-      res.p5 = (this.lastTradePrice - prior5LastPrice) / prior5LastPrice * 100;
-      res.p1 = (this.lastTradePrice - prior1LastPrice) / prior1LastPrice * 100;
-      dollarDist.p240 = this.lastTradePrice - prior240LastPrice;
-      dollarDist.p120 = this.lastTradePrice - prior120LastPrice;
-      dollarDist.p60 = this.lastTradePrice - prior60LastPrice;
-      dollarDist.p30 = this.lastTradePrice - prior30LastPrice;
-      dollarDist.p15 = this.lastTradePrice - prior15LastPrice;
-      dollarDist.p5 = this.lastTradePrice - prior5LastPrice;
-      dollarDist.p1 = this.lastTradePrice - prior1LastPrice;
-    }
-
-    // For 1w, 1mo timeframes
-    if (!timeframe || timeframe === '1w' || timeframe === '1mo') {
-      const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
-      let splitRatio1WFrom = todayStr;
-      let splitRatio1WTo = todayStr;
-      let splitRatio1MFrom = todayStr;
-      let splitRatio1MTo = todayStr;
-      if (!this.lastHistory.length) {
-        const priorDayStr = moment(new Date()).subtract(1, 'day').tz('America/New_York').format('YYYY-MM-DD');
-        splitRatio1WTo = priorDayStr;
-        splitRatio1MTo = priorDayStr;
-      }
-
-      let prior1WLastPrice = null;
-      let prior1MLastPrice = null;
-      const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
-      for (let i = 0 ; i < this.last1MHistory.length ; i ++) {
-        const item = this.last1MHistory[i];
-        const t = moment(item.t);
-        if (t.isAfter(t1Wago)) {
-          prior1WLastPrice = item.c;
-          splitRatio1WFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
-        } else {
-          break;
-        }
-      }
-      if (prior1WLastPrice === null) {
-        res.p1W = this.price_dist;
-        dollarDist.p1W = this.dollar_dist;
-      } else {
-        const splitRatio = this.getSplitRatioForRange(splitRatio1WFrom, splitRatio1WTo);
-        res.p1W = (this.lastTradePrice / splitRatio - prior1WLastPrice) / prior1WLastPrice * 100;
-        dollarDist.p1W = this.lastTradePrice / splitRatio - prior1WLastPrice;
-      }
-
-      if (this.last1MHistory.length > 0) {
-        const item = this.last1MHistory[this.last1MHistory.length - 1];
-        prior1MLastPrice = item.c;
-        splitRatio1MFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
-      }
-      if (prior1MLastPrice === null) {
-        res.p1M = this.price_dist;
-        dollarDist.p1M = this.dollar_dist;
-      } else {
-        const splitRatio = this.getSplitRatioForRange(splitRatio1MFrom, splitRatio1MTo);
-        res.p1M = (this.lastTradePrice / splitRatio - prior1MLastPrice) / prior1MLastPrice * 100;
-        dollarDist.p1M = this.lastTradePrice / splitRatio - prior1MLastPrice;
-      }
-    }
-
-    // Refactor result
-    for (const key in res) {
-      res[key] = isNaN(res[key]) ? 0 : parseFloat(res[key].toFixed(2))
-      dollarDist[key] = isNaN(dollarDist[key]) ? 0 : parseFloat(dollarDist[key].toFixed(2))
-    }
-
-    const totData = [
-      [res.p15, dollarDist.p15],
-      [res.p30, dollarDist.p30],
-      [res.p60, dollarDist.p60],
-      [res.p120, dollarDist.p120],
-      [res.p240, dollarDist.p240],
-      [this.price_dist, this.dollar_dist],
-      [res.p1W, dollarDist.p1W],
-      [res.p1M, dollarDist.p1M],
-      [res.p1, dollarDist.p1],
-      [res.p5, dollarDist.p5]
-    ];
-
-    const tfFieldMap = {
-      '1m': 8,
-      '5m': 9,
-      '15m': 0,
-      '30m': 1,
-      '1h': 2,
-      '2h': 3,
-      '4h': 4,
-      '1d': 5,
-      '1w': 6,
-      '1mo': 7
+  getPriceDistList(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      res.push(this.priceDist[tf]);
     }
     if (timeframe) {
-      return totData[tfFieldMap[timeframe]];
+      return res[0];
     }
+    return res;
+  }
 
-    return totData;
+  updatePriceDist(timeframe = null) {
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+
+    const now = new Date();
+
+    for (const tf of timeframes) {
+      if (tf === '1w' || tf === '1mo') {
+        let priceDist = 0, dollarDist = 0;
+        if (this.last1MHistory) {
+          const todayStr = moment(now).tz('America/New_York').format('YYYY-MM-DD');
+          let splitRatioFrom = todayStr;
+          let splitRatioTo = todayStr;
+          if (!this.lastHistory.length) {
+            const priorDayStr = moment(new Date()).subtract(1, 'day').tz('America/New_York').format('YYYY-MM-DD');
+            splitRatioTo = priorDayStr;
+          }
+
+          let priorLastPrice = null;
+          if (tf === '1w') {
+            const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+            for (let i = 0 ; i < this.last1MHistory.length ; i ++) {
+              const item = this.last1MHistory[i];
+              const t = moment(item.t);
+              if (t.isAfter(t1Wago)) {
+                priorLastPrice = item.c;
+                splitRatioFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
+              } else {
+                break;
+              }
+            }
+          } else {
+            if (this.last1MHistory.length > 0) {
+              const item = this.last1MHistory[this.last1MHistory.length - 1];
+              priorLastPrice = item.c;
+              splitRatioFrom = moment(item.t).tz('America/New_York').add(1, 'day').format('YYYY-MM-DD');
+            }
+          }
+
+          if (priorLastPrice === null) {
+            priceDist = this.priceDist['1d'][0];
+            dollarDist = this.priceDist['1d'][1];
+          } else {
+            const splitRatio = this.getSplitRatioForRange(splitRatioFrom, splitRatioTo);
+            priceDist = (this.lastTradePrice / splitRatio - priorLastPrice) / priorLastPrice * 100;
+            dollarDist = this.lastTradePrice / splitRatio - priorLastPrice;
+          }
+        }
+        this.priceDistTF(tf, [priceDist, dollarDist]);
+      } else if (tf !== '1d') {
+        let priceDist = 0, dollarDist = 0;
+        if (this.lastHistory.length) {
+          let priorLastPrice = this.lastHistory[0].price;
+          const priorTimeWindowEnd = moment(now).subtract(getMinutesForTimeframe(tf), 'minutes').set('seconds', 60);
+          for (let i = 1 ; i < this.lastHistory.length ; i ++) {
+            const item = this.lastHistory[i];
+            const mItemTime = moment(item.time);
+            if (priorTimeWindowEnd.isAfter(mItemTime)) {
+              priorLastPrice = item.price;
+            } else {
+              break;
+            }
+          }
+          let priceDist = (this.lastTradePrice - priorLastPrice) / priorLastPrice * 100;
+          let dollarDist = this.lastTradePrice - priorLastPrice;
+          priceDist = isNaN(priceDist) ? 0 : parseFloat(priceDist.toFixed(2));
+          dollarDist = isNaN(dollarDist) ? 0 : parseFloat(dollarDist.toFixed(2));
+        }
+        this.priceDistTF(tf, [priceDist, dollarDist]);
+      }
+    }
   }
 
   getMomentumList(timeframe = null) {
@@ -1856,7 +1796,12 @@ class Security {
   }
 
   performScheduledUpdate() {
-    this.updateIsTrending();
+    try {
+      this.updateIsTrending();
+    } catch (e) {}
+    try {
+      this.updatePriceDist();
+    } catch (e) {}
   }
 }
 

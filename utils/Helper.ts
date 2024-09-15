@@ -31,6 +31,19 @@ export async function sleep(millisecond) {
   })
 }
 
+export function getMinutesForTimeframe(timeframe: string) {
+  const minutesInfo = {
+    '1m': 1,
+    '5m': 5,
+    '15m': 15,
+    '30m': 30,
+    '1h': 60,
+    '2h': 120,
+    '4h': 240
+  }
+  return minutesInfo[timeframe] || 0;
+}
+
 /**
  * Return minute offset based on EST
  * i.e. 1692000480000 (which is 08/14/2023 04:08:00 EST) becomes 248
@@ -67,15 +80,6 @@ export function getMinuteOffsetESTBased(timestamp) {
  * @returns Date object
  */
 export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt, dayOpenZero: boolean, now: Date): Date {
-  const tfInfo = {
-    '1m': 1,
-    '5m': 5,
-    '15m': 15,
-    '30m': 30,
-    '1h': 60,
-    '2h': 120,
-    '4h': 240
-  }
   const dayStart = moment(new Date()).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
   const dayEnd = moment(new Date()).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
 
@@ -99,13 +103,15 @@ export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt,
     }
     return dayStart.toDate();
   }
-  if (!tfInfo.hasOwnProperty(timeframe)) return null;
 
-  const diff = Math.floor(parseInt(moment.duration(moment(now).diff(dayStart)).asMinutes().toString()) / tfInfo[timeframe]);
-  res = moment(dayStart).add(diff * tfInfo[timeframe], 'minutes');
+  const minutes = getMinutesForTimeframe(timeframe);
+  if (!minutes) return null;
+
+  const diff = Math.floor(parseInt(moment.duration(moment(now).diff(dayStart)).asMinutes().toString()) / minutes);
+  res = moment(dayStart).add(diff * minutes, 'minutes');
   if (res.isSameOrAfter(dayEnd)) {
     res = dayEnd;
-    res.subtract(tfInfo[timeframe], 'minutes');
+    res.subtract(minutes, 'minutes');
   };
   return res.toDate();
 }

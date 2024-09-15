@@ -692,7 +692,6 @@ class Server {
     if (security) {
       const tradePrice = new TradePrice(trade.symbol, trade.price, null, trade.timestamp.getTime())
       this.priceStream.push(tradePrice)
-      this.rtStream.push(tradePrice)
       if (security.halt && security.halt.isHalt()) {
         if (security.halt.timestamp < trade.timestamp) {
           // Push resume 
@@ -743,13 +742,12 @@ class Server {
       }
     });
 
-    const data = await Promise.all(securities.map(async (security: Security) => {
-      const priceDistList = await security.getPriceDistList(timeframe);
+    const data = await Promise.all(securities.map((security: Security) => {
       return {
         s: security.symbol,
         c: security.marketCap && !isNaN(security.marketCap) ? parseFloat(security.marketCap.toFixed(0)) : security.marketCap,
         l: security.lastTradePrice || 0,
-        p: priceDistList,
+        p: security.getPriceDistList(timeframe),
         v: security.AV || 0,                                // Accumulated Volume
         av: security.avgVolume || 0,                        // Avg Volumne
         hc: security.highCount || 0,                        // high count

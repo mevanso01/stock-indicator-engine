@@ -70,7 +70,6 @@ class TradePriceFilter extends Stream.Transform {
       const splitRatio = security.getSplitRatioToday();
       let price_dist = (trade.price / splitRatio - security.priorDayLast) / security.priorDayLast * 100
       let dollar_dist = trade.price / splitRatio - security.priorDayLast;
-      security.lastTradePrice = trade.price
       if (!isNaN(price_dist)) {
         price_dist = parseFloat(price_dist.toFixed(2))
       }
@@ -78,9 +77,9 @@ class TradePriceFilter extends Stream.Transform {
         dollar_dist = parseFloat(dollar_dist.toFixed(2))
       }
       trade.price_dist = price_dist
-      security.price_dist = price_dist
-      security.dollar_dist = dollar_dist
 
+      security.lastTradePrice = trade.price
+      security.priceDistTF('1d', [price_dist, dollar_dist])
       security.onReceiveTrade(trade);
 
       this.securityDatastore.setSecurity(security)
