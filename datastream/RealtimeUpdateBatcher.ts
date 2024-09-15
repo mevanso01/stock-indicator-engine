@@ -32,16 +32,13 @@ class RealtimeUpdateBatcher extends Stream.Transform {
   }
 
   _transform(
-    chunk: TradePrice | Trade | Aggregate | AlpacaHalt | AlpacaLULD | RealtimeUpdateChunk,
+    chunk: TradePrice | Aggregate | AlpacaHalt | AlpacaLULD | RealtimeUpdateChunk,
     encoding: BufferEncoding,
     callback: Stream.TransformCallback): void {
     /** not empty */
     if (chunk instanceof TradePrice) {
       const updateItem = this.getUpdateItem(chunk.symbol);
       updateItem.price = chunk.price;
-    } else if (chunk instanceof Trade) {
-      const updateItem = this.getUpdateItem(chunk.symbol);
-      updateItem.momentum = []         // This means to populate momentum for this symbol in the buffer
     } else if (chunk instanceof Aggregate) {
       const updateItem = this.getUpdateItem(chunk.symbol);
       updateItem.volume = [];
@@ -63,7 +60,9 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       }
     } else {
       const updateItem = this.getUpdateItem(chunk.symbol);
-      if (chunk.type === 'squeeze') {
+      if (chunk.type === 'momentum') {
+        updateItem.momentum = []         // This means to populate momentum for this symbol in the buffer
+      } else if (chunk.type === 'squeeze') {
         updateItem.squeeze = [chunk.timeframe, chunk.value];
       } else if (chunk.type === 'atr') {
         updateItem.atr = [chunk.timeframe, chunk.value];

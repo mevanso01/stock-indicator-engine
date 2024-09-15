@@ -222,6 +222,15 @@ class Security {
   momentumTF(timeframe: string, value: number) {
     if (value !== this._momentum[timeframe]) {
       this._momentum[timeframe] = value;
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "momentum",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
       this.updateRedisStore(this.getMomentumFieldName(timeframe), value);
     }
   }

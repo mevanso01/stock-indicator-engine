@@ -7,13 +7,11 @@ import Trade = require("../types/Trade");
 
 class TradeCounter extends Stream.Transform {
   securityDatastore: SecurityDatastore;
-  rtStream: Stream.Transform;
 
-  constructor(securityDatastore: SecurityDatastore, rtStream: Stream.Transform) {
+  constructor(securityDatastore: SecurityDatastore) {
     super({ objectMode: true });
 
     this.securityDatastore = securityDatastore;
-    this.rtStream = rtStream;
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
@@ -227,8 +225,6 @@ class TradeCounter extends Stream.Transform {
     }
 
     security.updateMomentum();
-
-    this.rtStream.push(trade);
 
     done();
   }

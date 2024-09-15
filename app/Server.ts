@@ -489,7 +489,7 @@ class Server {
       .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(new SignificanceFilter(this.securityDatastore))
       .pipe(new TrendingRecorder(this.securityDatastore, config))
-      .pipe(new TradeCounter(this.securityDatastore, this.rtStream))
+      .pipe(new TradeCounter(this.securityDatastore))
       .pipe(new YearHighLowRecorder(this.securityDatastore))
 
     // Process Aggregate Event from Polygon
