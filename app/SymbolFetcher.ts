@@ -237,7 +237,7 @@ class SymbolFetcher {
     console.info('SymbolFetcher fetchDetails done');
   }
 
-  fetchDetailsOne(symbol: string) {
+  async fetchDetailsOne(symbol: string) {
     return getSymbolDetailNew(symbol).then(data_new => {
       let security: Security = this._securityDatastore.getSecurity(symbol)
       if (!security) {

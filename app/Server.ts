@@ -760,10 +760,10 @@ class Server {
         ...security.getVWapList(timeframe),
         e: security.sector,
         f: security.float || this.securityDatastore.getFloat(security.symbol),
-        sr: this.securityDatastore.getShortRatio(security.symbol),
+        sr: security.shortRatio,
         t: security.isTrending,
         n: security.lastNewsAt || "",
-        g: security.gapFilled ? 0 : parseFloat((security.gap || 0).toFixed(2)),           // Gap $
+        g: security.gap,           // Gap $
         z: security.getSqueeze(timeframe),                           // squeeze
         tr: security.getATR(timeframe),                              // ATR%
         st: security.getTrend(timeframe),                            // super trend

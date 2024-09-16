@@ -41,11 +41,11 @@ class Security {
   list_date: string;
   private _lastTrendingAt: Date;
   private _isTrending: boolean;
-  private _lastNewsAt: string = null;
-  private _gapFilled = false;
-  private _gap = 0;
+  private _lastNewsAt: string;
+  private _gapFilled: boolean;
+  private _gap: number;
 
-  private _lastTradePrice = 0; // Price
+  private _lastTradePrice: number; // Price
   private _priorDayLast: number;
   private _priceDist: TFObject<Array<number>>;
   yearHigh: number = null;
@@ -54,14 +54,14 @@ class Security {
   dailyLow: number = null;
   private _latestHigh: Trade = null;
   private _latestLow: Trade = null;
-  private _highCount = 0;
-  private _lowCount = 0;
+  private _highCount: number;
+  private _lowCount: number;
   private _momentum: TFObject<number>;
   private _tradeCount: TFObject<Array<number>>;
 
   private _moneyFlow: TFObject<Array<number>>;
   private _realVol: TFObject<Array<number>>;
-  private _avgVolume = 0;    // Average volume
+  private _avgVolume: number;    // Average volume
   UV = 0;           // Unusual volume: 1 day
   UV1m = 0;         // Unusual volume: 1 min
   UV5m = 0;         // Unusual volume: 5 min
@@ -72,7 +72,7 @@ class Security {
   UV4h = 0;         // Unusual volume: 4 hour
   UV1W = 0;         // Unusual volume: 1 week
   UV1M = 0;         // Unusual volume: 1 month
-  private _AV = 0;           // Accumulated Volume
+  private _AV: number;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
 
@@ -107,24 +107,30 @@ class Security {
     return this._sector;
   }
   set sector(value: string) {
-    this._sector = value;
-    this.updateRedisStore('e', value);
+    if (value !== this._sector) {
+      this._sector = value;
+      this.updateRedisStore('e', value);
+    }
   }
 
   get float(): number {
     return this._float;
   }
   set float(value: number) {
-    this._float = value;
-    this.updateRedisStore('f', value);
+    if (value !== this._float) {
+      this._float = value;
+      this.updateRedisStore('f', value);
+    }
   }
 
   get shortRatio(): number {
     return this._shortRatio;
   }
   set shortRatio(value: number) {
-    this._shortRatio = value;
-    this.updateRedisStore('sr', value);
+    if (value !== this._shortRatio) {
+      this._shortRatio = value;
+      this.updateRedisStore('sr', value);
+    }
   }
 
   get lastTrendingAt(): Date {
@@ -149,24 +155,30 @@ class Security {
     return this._lastNewsAt;
   }
   set lastNewsAt(value: string) {
-    this._lastNewsAt = value;
-    this.updateRedisStore('n', value || "");
+    if (value !== this._lastNewsAt) {
+      this._lastNewsAt = value;
+      this.updateRedisStore('n', value || "");
+    }
   }
 
   get marketCap(): number {
     return this._marketCap;
   }
   set marketCap(value: number) {
-    this._marketCap = value;
-    this.updateRedisStore('c', value && !isNaN(value) ? parseFloat(value.toFixed(0)) : value);
+    if (value !== this._marketCap) {
+      this._marketCap = value;
+      this.updateRedisStore('c', value && !isNaN(value) ? parseFloat(value.toFixed(0)) : value);
+    }
   }
 
   get priorDayLast(): number {
     return this._priorDayLast;
   }
   set priorDayLast(value: number) {
-    this._priorDayLast = value;
-    this.updateRedisStore('pl', value);
+    if (value !== this._priorDayLast) {
+      this._priorDayLast = value;
+      this.updateRedisStore('pl', value);
+    }
   }
 
   get lastTradePrice(): number {
@@ -203,16 +215,20 @@ class Security {
     return this._highCount;
   }
   set highCount(value: number) {
-    this._highCount = value;
-    this.updateRedisStore('hc', value || 0);
+    if (value !== this._highCount) {
+      this._highCount = value;
+      this.updateRedisStore('hc', value || 0);
+    }
   }
 
   get lowCount(): number {
     return this._lowCount;
   }
   set lowCount(value: number) {
-    this._lowCount = value;
-    this.updateRedisStore('lc', value || 0);
+    if (value !== this._lowCount) {
+      this._lowCount = value;
+      this.updateRedisStore('lc', value || 0);
+    }
   }
 
   get momentum(): TFObject<number> {
@@ -301,16 +317,20 @@ class Security {
     return this._avgVolume;
   }
   set avgVolume(value: number) {
-    this._avgVolume = value;
-    this.updateRedisStore('av', value);
+    if (value !== this._avgVolume) {
+      this._avgVolume = value;
+      this.updateRedisStore('av', value);
+    }
   }
 
   get AV(): number {
     return this._AV;
   }
   set AV(value: number) {
-    this._AV = value;
-    this.updateRedisStore('v', value || 0);
+    if (value !== this._AV) {
+      this._AV = value;
+      this.updateRedisStore('v', value || 0);
+    }
   }
 
   get gapFilled(): boolean {
@@ -319,7 +339,7 @@ class Security {
   set gapFilled(value: boolean) {
     this._gapFilled = value;
     if (value) {
-      this.updateRedisStore('g', 0);
+      this.gap = 0;
     }
   }
 
@@ -327,8 +347,11 @@ class Security {
     return this._gap;
   }
   set gap(value: number) {
-    this._gap = value;
-    if (!this.gapFilled) {
+    if (this.gapFilled) {
+      value = 0;
+    }
+    if (value !== this._gap) {
+      this._gap = value;
       this.updateRedisStore('g', parseFloat((value || 0).toFixed(2)));
     }
   }
@@ -353,8 +376,10 @@ class Security {
     return this._lastHaltAt;
   }
   set lastHaltAt(value: number) {
-    this._lastHaltAt = value;
-    this.updateRedisStore('lht', value);
+    if (value !== this._lastHaltAt) {
+      this._lastHaltAt = value;
+      this.updateRedisStore('lht', value);
+    }
   }
 
   get squeeze(): TFObject<any> {
