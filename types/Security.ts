@@ -235,7 +235,14 @@ class Security {
     return this._momentum;
   }
   set momentum(value: TFObject<number>) {
-    this._momentum = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._momentum)) {
+      this._momentum = value;
+
+      const data = this.getMomentumList();
+      for (const key in data) {
+        this.updateRedisStore(key, data[key]);
+      }
+    }
   }
   momentumTF(timeframe: string, value: number) {
     if (value !== this._momentum[timeframe]) {
@@ -273,7 +280,10 @@ class Security {
     return this._moneyFlow;
   }
   set moneyFlow(value: TFObject<Array<number>>) {
-    this._moneyFlow = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._moneyFlow)) {
+      this._moneyFlow = value;
+      this.updateRedisStore('mf', this.getMoneyFlow());
+    }
   }
   moneyFlowTF(timeframe: string, value: Array<number>) {
     if (JSON.stringify(value) !== JSON.stringify(this._moneyFlow[timeframe])) {
@@ -295,7 +305,10 @@ class Security {
     return this._realVol;
   }
   set realVol(value: TFObject<Array<number>>) {
-    this._realVol = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._realVol)) {
+      this._realVol = value;
+      this.updateRedisStore('rv', this.getMoneyFlow(null, true));
+    }
   }
   realVolTF(timeframe: string, value: Array<number>) {
     if (JSON.stringify(value) !== JSON.stringify(this._realVol[timeframe])) {
@@ -386,7 +399,10 @@ class Security {
     return this._squeeze;
   }
   set squeeze(value: TFObject<any>) {
-    this._squeeze = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._squeeze)) {
+      this._squeeze = value;
+      this.updateRedisStore('z', this.getSqueeze());
+    }
   }
   squeezeTF(timeframe: string, value: any) {
     if (value != this._squeeze[timeframe]) {
@@ -408,7 +424,10 @@ class Security {
     return this._trend;
   }
   set trend(value: TFObject<Array<any>>) {
-    this._trend = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._trend)) {
+      this._trend = value;
+      this.updateRedisStore('st', this.getTrend());
+    }
   }
   trendTF(timeframe: string, value: Array<any>) {
     if (JSON.stringify(value) != JSON.stringify(this._trend[timeframe])) {
@@ -443,7 +462,10 @@ class Security {
     return this._atrDist;
   }
   set atrDist(value: TFObject<any>) {
-    this._atrDist = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._atrDist)) {
+      this._atrDist = value;
+      this.updateRedisStore('tr', this.getATR());
+    }
   }
   atrDistTF(timeframe: string, value: any) {
     if (value != this._atrDist[timeframe]) {
@@ -478,7 +500,14 @@ class Security {
     return this._VWAP_DIST;
   }
   set VWAP_DIST(value: TFObject<any>) {
-    this._VWAP_DIST = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._VWAP_DIST)) {
+      this._VWAP_DIST = value;
+
+      const data = this.getVWapList();
+      for (const key in data) {
+        this.updateRedisStore(key, data[key]);
+      }
+    }
   }
   VWAP_DISTTF(timeframe: string, value: any) {
     if (value != this._VWAP_DIST[timeframe]) {
@@ -500,7 +529,10 @@ class Security {
     return this._tradeCount;
   }
   set tradeCount(value: TFObject<Array<number>>) {
-    this._tradeCount = value;
+    if (JSON.stringify(value) !== JSON.stringify(this._tradeCount)) {
+      this._tradeCount = value;
+      this.updateRedisStore('tc', this.getTradeCount())
+    }
   }
   tradeCountTF(timeframe: string, value: Array<number>) {
     if (JSON.stringify(value) != JSON.stringify(this._tradeCount[timeframe])) {
