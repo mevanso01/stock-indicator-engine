@@ -155,10 +155,8 @@ class Security {
     return this._lastNewsAt;
   }
   set lastNewsAt(value: string) {
-    if (value !== this._lastNewsAt) {
-      this._lastNewsAt = value;
-      this.updateRedisStore('n', value || "");
-    }
+    this._lastNewsAt = value;
+    this.updateRedisStore('n', value || "");
   }
 
   get marketCap(): number {
@@ -389,10 +387,8 @@ class Security {
     return this._lastHaltAt;
   }
   set lastHaltAt(value: number) {
-    if (value !== this._lastHaltAt) {
-      this._lastHaltAt = value;
-      this.updateRedisStore('lht', value);
-    }
+    this._lastHaltAt = value;
+    this.updateRedisStore('lht', value);
   }
 
   get squeeze(): TFObject<any> {
