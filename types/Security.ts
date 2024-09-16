@@ -582,53 +582,6 @@ class Security {
     this.discoveryRedisUpdater = DI_container.get(DI_TOKENS.discoveryRedisUpdater);
     this.updateRedisStore('s', symbol);
 
-    this.sector = sector;
-    this.float = 0;
-    this.shortRatio = DI_container.get(DI_TOKENS.datastore).getShortRatio(symbol);
-    this.industry = industry;
-    this.marketCap = 0;
-    this.ipoYear = ipoYear;
-    this.exchange = exchange;
-    this.indices = indices;
-    this.lastTrendingAt = lastTrendingAt;
-    this.isTrending = false;
-    this.yearHigh = yearHigh;
-    this.yearLow = yearLow;
-    this.dailyHigh = dailyHigh;
-    this.dailyLow = dailyLow;
-    this.latestHigh = latestHigh;
-    this.latestLow = latestLow;
-    this.highCount = highCount;
-    this.lowCount = lowCount;
-    this.priorDayLast = 0;
-    this.avgVolume = avgVolume;
-    this.UV = UV;
-    this.UV1m = 0;
-    this.UV5m = 0;
-    this.UV15m = 0;
-    this.UV30m = 0;
-    this.UV1h = 0;
-    this.UV2h = 0;
-    this.UV4h = 0;
-    this.UV1W = 0;
-    this.UV1M = 0;
-    this.AV = AV;
-    this.lastTradePrice = lastTradePrice;
-    this.lastHistory = [];
-    this.last1MHistory = null;
-    this.v6MHistory = null;
-    this.vw1MHistory = null;
-    this.vw1WHistory = null;
-    this.lastNewsAt = null;
-    this.sic_code = sic_code;
-    this.sic_desc = sic_desc;
-    this.list_date = list_date;
-    this.gapFilled = false;
-    this.gap = 0;
-    this.halt = null;
-    this.luld = null;
-    this.lastHaltAt = null;
-
     this.priceDist = {
       '1m': [0, 0],
       '5m': [0, 0],
@@ -824,6 +777,53 @@ class Security {
       '1w': null,
       '1mo': null
     };
+
+    this.sector = sector;
+    this.float = 0;
+    this.shortRatio = DI_container.get(DI_TOKENS.datastore).getShortRatio(symbol);
+    this.industry = industry;
+    this.marketCap = 0;
+    this.ipoYear = ipoYear;
+    this.exchange = exchange;
+    this.indices = indices;
+    this.lastTrendingAt = lastTrendingAt;
+    this.isTrending = false;
+    this.yearHigh = yearHigh;
+    this.yearLow = yearLow;
+    this.dailyHigh = dailyHigh;
+    this.dailyLow = dailyLow;
+    this.latestHigh = latestHigh;
+    this.latestLow = latestLow;
+    this.highCount = highCount;
+    this.lowCount = lowCount;
+    this.priorDayLast = 0;
+    this.avgVolume = avgVolume;
+    this.UV = UV;
+    this.UV1m = 0;
+    this.UV5m = 0;
+    this.UV15m = 0;
+    this.UV30m = 0;
+    this.UV1h = 0;
+    this.UV2h = 0;
+    this.UV4h = 0;
+    this.UV1W = 0;
+    this.UV1M = 0;
+    this.AV = AV;
+    this.lastHistory = [];
+    this.last1MHistory = null;
+    this.v6MHistory = null;
+    this.vw1MHistory = null;
+    this.vw1WHistory = null;
+    this.lastNewsAt = null;
+    this.sic_code = sic_code;
+    this.sic_desc = sic_desc;
+    this.list_date = list_date;
+    this.gapFilled = false;
+    this.gap = 0;
+    this.halt = null;
+    this.luld = null;
+    this.lastHaltAt = null;
+    this.lastTradePrice = lastTradePrice;
 
     if (this.exchange == "nasdaq") {
       this.indices.push(this.exchange);
@@ -1490,6 +1490,9 @@ class Security {
   }
 
   updateVWapDist(timeframe = null) {
+    if (!this.VWAP || !this.VWAP_DIST) {
+      return;
+    }
     try {
       const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
       for (const tf of timeframes) {
@@ -1569,6 +1572,9 @@ class Security {
   }
 
   updateATRDist(timeframe = null) {
+    if (!this.atr || !this.atrDist) {
+      return;
+    }
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
     for (const tf of timeframes) {
       const tfTransformed = ['1m', '5m'].includes(tf) ? '15m' : tf;
