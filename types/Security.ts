@@ -470,7 +470,7 @@ class Security {
         type: "atr",
         symbol: this.symbol,
         timeframe,
-        value: this.getATR(timeframe),
+        value,
       };
       const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
       rtStream.push(realtimeUpdate);

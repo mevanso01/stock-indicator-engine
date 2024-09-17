@@ -4,8 +4,8 @@ export type RealtimeUpdateItem = {
   price_dist?: Array<Array<number>>;
   momentum?: Array<number>;
   tradecount?: Array<Array<number>>;
-  volume?: Array<number>;
-  moneyflow?: Array<number>;
+  volume?: Array<Array<number>>;
+  moneyflow?: Array<Array<number>>;
   halt?: 1 | -1;
   luld?: Array<number> | -1;
 

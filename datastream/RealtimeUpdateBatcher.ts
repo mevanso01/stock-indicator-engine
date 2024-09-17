@@ -1,8 +1,6 @@
 import * as Stream from 'stream';
 import SecurityDatastore = require('../app/SecurityDatastore');
 import TradePrice = require('../types/TradePrice');
-import Trade = require('../types/Trade');
-import Aggregate = require('../types/Aggregate');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import { RealtimeUpdateChunk, RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
