@@ -14,9 +14,9 @@ VERSION=momo-discovery-$DATE-$HASH.zip
 BRANCH=`git rev-parse --abbrev-ref HEAD`
 
 if [ "$BRANCH" == "prod" ]; then
-  APPLICATION_ENVIRONMENT="momo-discovery-prod"
+  APPLICATION_ENVIRONMENT="momo-datadiscovery-prod"
 else
-  APPLICATION_ENVIRONMENT="momo-discovery-beta"
+  APPLICATION_ENVIRONMENT="momo-datadiscovery-beta"
 fi
 
 PROFILE="momo"
