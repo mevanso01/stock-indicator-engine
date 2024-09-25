@@ -24,7 +24,6 @@
     "lodash": "^4.17.21",
     "moment": "^2.29.4",
     "moment-timezone": "^0.5.39",
-    "mongoose": "^5.12.14",
     "newrelic": "^9.7.0",
     "node-fetch": "^2.6.11",
     "os-utils": "0.0.14",
