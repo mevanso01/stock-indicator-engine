@@ -1,6 +1,6 @@
 ﻿import Stream = require("stream");
 import Trade = require("../types/Trade");
-import SecurityDatastore = require("../app/SecurityDatastore");
+import SecurityDatastore = require("../app-worker/SecurityDatastore");
 import Security = require("../types/Security");
 
 class SignificanceFilter extends Stream.Transform {

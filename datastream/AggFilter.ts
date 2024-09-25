@@ -1,6 +1,6 @@
 import Stream = require("stream");
 import Aggregate = require("../types/Aggregate");
-import SecurityDatastore = require("../app/SecurityDatastore");
+import SecurityDatastore = require("../app-worker/SecurityDatastore");
 import Security = require("../types/Security");
 
 class AggFilter extends Stream.Transform {

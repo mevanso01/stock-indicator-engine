@@ -1,7 +1,7 @@
 ﻿import moment = require('moment-timezone');
 import Stream = require('stream');
 
-import DiscoveryRedisUpdater from '../app/DiscoveryRedisUpdater';
+import DiscoveryRedisUpdater from '../app-worker/DiscoveryRedisUpdater';
 
 import Trade = require("./Trade");
 import Aggregate = require("./Aggregate");
@@ -18,7 +18,7 @@ import config = require('../config/Config');
 
 import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe } from '../utils/Helper';
 
-import { getSnapshotBars, getStockSplit } from '../app/Api'
+import { getSnapshotBars, getStockSplit } from '../app-worker/Api'
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 

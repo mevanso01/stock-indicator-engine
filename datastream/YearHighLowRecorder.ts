@@ -1,7 +1,7 @@
 ﻿import Stream = require("stream");
 
-import SecurityDatastore = require("../app/SecurityDatastore");
-import YearHighLowFetcher = require('../app/YearHighLowFetcher');
+import SecurityDatastore = require("../app-worker/SecurityDatastore");
+import YearHighLowFetcher = require('../app-worker/YearHighLowFetcher');
 import Security = require("../types/Security");
 import Trade = require("../types/Trade");
 

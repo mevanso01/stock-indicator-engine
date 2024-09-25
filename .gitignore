@@ -108,8 +108,8 @@ nbproject
 /mockApp.js.map
 /api/**/*.js
 /api/**/*.js.map
-/app/**/*.js
-/app/**/*.js.map
+/app-worker/**/*.js
+/app-worker/**/*.js.map
 /config/**/*.js
 /config/**/*.js.map
 /datasource/**/*.js

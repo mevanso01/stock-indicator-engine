@@ -11,7 +11,7 @@
     "app.ts",
     "mockApp.ts",
     "api/**/*.ts",
-    "app/**/*.ts",
+    "app-worker/**/*.ts",
     "config/**/*.ts",
     "test/**/*.ts",
     "datastream/**/*.ts",
@@ -25,6 +25,6 @@
     "**/*.test.ts",
     "**/*Tests.ts",
     "test/unit/**",
-    "app/mock/**"
+    "app-worker/mock/**"
   ]
 }

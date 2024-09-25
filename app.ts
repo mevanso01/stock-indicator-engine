@@ -23,7 +23,7 @@ if (process.env.SEVGTRACK) {
 }
 
 import config = require("./config/Config");
-import Server = require("./app/Server");
+import Server = require("./app-worker/Server");
 
 const WEBAPP_SOURCE = process.env.WEBAPP_SOURCE || '';
 

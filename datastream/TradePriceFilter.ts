@@ -1,7 +1,7 @@
 import Stream = require('stream');
 import TradePrice = require('../types/TradePrice');
 
-import SecurityDatastore = require('../app/SecurityDatastore');
+import SecurityDatastore = require('../app-worker/SecurityDatastore');
 import Security = require('../types/Security');
 
 class TradePriceFilter extends Stream.Transform {

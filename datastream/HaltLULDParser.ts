@@ -1,5 +1,5 @@
 import Stream = require('stream');
-import SecurityDatastore = require('../app/SecurityDatastore');
+import SecurityDatastore = require('../app-worker/SecurityDatastore');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import TradePrice = require('../types/TradePrice');
