@@ -18,7 +18,7 @@ import config = require('../config/Config');
 
 import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe } from '../utils/Helper';
 
-import { getSnapshotBars, getStockSplit } from '../app-worker/Api'
+import { getSnapshotBars, getStockSplit } from '../services/Api'
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 

@@ -3,7 +3,7 @@ import moment = require("moment-timezone");
 
 import { SFCommand } from "../types/SnapshotFetcherMsg";
 import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
-import { getSnapshotTickers, getSnapshotBars } from "./Api";
+import { getSnapshotTickers, getSnapshotBars } from "../services/Api";
 
 import SqueezeRecorder = require("./SqueezeRecorder");
 import SuperTrendRecorder = require("./SuperTrendRecorder");

@@ -167,3 +167,22 @@ export const getStockSplit = async ({symbol = null, limit = null, execution_date
     }
   }
 }
+
+export const getGroupedDailyBars = async ({date = null, adjusted = null, include_otc = null}) => {
+  try {
+    let url = `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?apiKey=${POLYGON_API_KEY}`;
+    if (typeof adjusted === 'boolean') {
+      url = url + `&adjusted=${adjusted}`;
+    }
+    if (typeof include_otc === 'boolean') {
+      url = url + `&include_otc=${include_otc}`;
+    }
+    const res = await fetch(url, {
+      agent
+    })
+    const data = await res.json();
+    return data;
+  } catch (error) {
+    return null;
+  }
+}

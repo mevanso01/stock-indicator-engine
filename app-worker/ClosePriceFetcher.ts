@@ -1,4 +1,4 @@
-import { getPreviousClose } from './Api'
+import { getPreviousClose } from '../services/Api'
 import SecurityDatastore = require('./SecurityDatastore');
 import Security = require('../types/Security');
 

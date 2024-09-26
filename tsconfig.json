@@ -11,6 +11,7 @@
     "app.ts",
     "mockApp.ts",
     "api/**/*.ts",
+    "app-server/**/*.ts",
     "app-worker/**/*.ts",
     "config/**/*.ts",
     "test/**/*.ts",

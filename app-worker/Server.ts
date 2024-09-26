@@ -24,7 +24,7 @@ import YearHighLowFetcher = require('./YearHighLowFetcher');
 import SnapShotFetcher = require('./SnapShotFetcher');
 
 import config = require('../config/Config');
-import marketWatcher from './MarketWatcher';
+import marketWatcher from '../services/MarketWatcher';
 
 import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
@@ -32,7 +32,7 @@ import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
-import { PolygonCommand, PolygonEvent } from './PolygonProcessor';
+import { PolygonCommand, PolygonEvent } from '../app-server/PolygonProcessor';
 import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
 
 import TrendingFetcher = require('./TrendingFetcher');

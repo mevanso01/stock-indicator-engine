@@ -7,7 +7,7 @@ import {
   GetObjectCommand
 } from '@aws-sdk/client-s3';
 
-import marketWatcher from './MarketWatcher';
+import marketWatcher from '../services/MarketWatcher';
 import SecuritySet = require('./SecuritySet');
 import Security = require("../types/Security");
 

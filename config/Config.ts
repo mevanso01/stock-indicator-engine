@@ -174,6 +174,12 @@ const config = convict({
     default: 6379,
     env: "DISCOVERY_REDIS_PORT"
   },
+  numWorkers: {
+    doc: "Number of worker processors.",
+    format: Number,
+    default: 2,
+    env: "NUM_WORKERS"
+  }
 });
 
 config.loadFile("./config/defaults/symbols.json");

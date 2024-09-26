@@ -6,7 +6,7 @@ import LineSplitter = require("../datastream/LineSplitter");
 import QuotedCsvParser = require("../datastream/QuotedCsvParser");
 import SecurityParser = require("../datastream/SecurityParser");
 import Security = require("../types/Security");
-import { getSnapshotTickers, getSymbolDetail, getSymbolDetailNew } from './Api';
+import { getSnapshotTickers, getSymbolDetail, getSymbolDetailNew } from '../services/Api';
 import SiccodeMap = require("./SiccodeMap");
 import createHttpAgent from '../utils/HttpAgent';
 
