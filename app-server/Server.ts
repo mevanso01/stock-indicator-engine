@@ -172,14 +172,18 @@ class Server {
 
       this.polygonClient.on('message', (message: PolygonEvent) => {
         let channelId;
+        let key;
         if (message.t === 'Status') {
           handleStatus(message.c);
+          key = 'Status';
         } else if (message.t === 'T' || message.t === 'A') {
           channelId = this.symbolAllocator.getWorkerId(message.c.sym);
+          key = message.c.sym;
         } else if (message.t === 'S' || message.t === 'L') {
           channelId = this.symbolAllocator.getWorkerId(message.c.S);
+          key = message.c.S;
         }
-        this.eventStreamer.emit(channelId, message);
+        this.eventStreamer.emit(channelId, message, key);
       });
     }
 

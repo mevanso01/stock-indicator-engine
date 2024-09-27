@@ -179,6 +179,30 @@ const config = convict({
     format: Number,
     default: 2,
     env: "NUM_WORKERS"
+  },
+  kafkaBrokers: {
+    doc: "List of Kafka brokers with comma separated.",
+    format: String,
+    default: "localhost:9092",
+    env: "KAFKA_BROKERS"
+  },
+  kafkaPolygonTopic: {
+    doc: "Topic name for polygon events.",
+    format: String,
+    default: "polygon-events",
+    env: "KAFKA_POLYGON_TOPIC"
+  },
+  kafkaPolygonTopicNumPartitions: {
+    doc: "Number of partitions for Polygon topic.",
+    format: Number,
+    default: 6,
+    env: "KAFKA_POLYGON_TOPIC_NUM_PARTITIONS"
+  },
+  kafkaPolygonTopicReplicaFactor: {
+    doc: "ReplicationFactor for Polygon topic.",
+    format: Number,
+    default: 1,
+    env: "KAFKA_POLYGON_TOPIC_REPLICA_FACTOR"
   }
 });
 
