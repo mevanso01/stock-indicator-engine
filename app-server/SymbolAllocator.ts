@@ -151,6 +151,10 @@ export default class SymbolAllocator {
 
     return chunks;
   }
+
+  getWorkerId(symbol: string) {
+    return this.assignInfo[(symbol || "").toUpperCase().charAt(0)];
+  }
 }
 
 interface AlphaBetInfo {

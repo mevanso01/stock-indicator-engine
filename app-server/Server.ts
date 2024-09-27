@@ -1,48 +1,31 @@
 import OS = require('os-utils')
-import {
-  S3,
-  CopyObjectCommand,
-  DeleteObjectsCommand,
-  GetObjectCommand,
-  ListObjectsV2Command
-} from '@aws-sdk/client-s3';
 import os = require('os');
 import path = require('path');
 import { ChildProcess, fork } from 'child_process';
-import moment = require('moment-timezone');
 import socketio = require('socket.io');
-import Stream = require('stream');
-import { uniqBy } from 'lodash';
 
 import config = require('../config/Config');
 
-import Trade = require('../types/Trade');
-import Aggregate = require('../types/Aggregate');
-import TradePrice = require('../types/TradePrice');
-import Security = require('../types/Security');
-import AlpacaLULD = require('../types/AlpacaLULD');
-import AlpacaHalt = require('../types/AlpacaHalt');
-
 import SymbolAllocator from './SymbolAllocator';
-import { PolygonCommand, PolygonEvent } from './PolygonProcessor';
+import { PolygonEvent } from './PolygonProcessor';
+import KafkaStreamer from './event-streamer/KafkaStreamer';
+
 import RedisServiceClient from '../services/RedisServiceClient';
 import marketWatcher from '../services/MarketWatcher';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 
-const s3          = new S3({ region: 'us-east-1' });
-
-const TEST_SYMBOLS        = process.env.TEST_SYMBOLS;
-const DISCOVERY_FOLDER    = process.env.DISCOVERY_FOLDER;
-
-
 class Server {
   app: any;
+
+  resetDate: Date;
+
   polygonClient: ChildProcess = null;
   polygonStatus = null;
+
   symbolAllocator: SymbolAllocator = null;
-  resetDate: Date;
+  eventStreamer: EventStreamer = null;
 
   constructor(io: socketio.Server, app: any) {
     console.log('Server started ********************************');
@@ -54,6 +37,9 @@ class Server {
     const redisServiceClient = new RedisServiceClient();
     DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
     redisServiceClient.initClient();
+
+    // Init Event streamer
+    this.eventStreamer = new KafkaStreamer();
 
     this.app.get('/status', async (req, res) => {
       const polygon_status = await marketWatcher.checkMarket()
@@ -121,52 +107,23 @@ class Server {
     });
 
     this.app.post('/api/backup_discovery', async (req, res) => {
-      this.backupDiscoveryData();
-      res.send({
-        status: 'success'
-      })
     })
 
     this.app.post('/api/connect', async (req, res) => {
-      const command: PolygonCommand = {
-        t: 'Connect'
-      }
-      this.polygonClient && this.polygonClient.send(command);
-      res.send({
-        status: 'success'
-      })
     })
 
     this.app.post('/api/reset', async (req, res) => {
-      this.dailyReset()
-      res.send({
-        success: true
-      })
     })
 
     this.app.post('/api/daily_reset', async (req, res) => {
-      const date = new Date()
-      if (date.getDay() < 6 && date.getDay() > 0) { // do not reset on saturday and sunday
-        this.dailyReset()
-      }
-      res.send({
-        success: true
-      })
     })
 
     this.app.post('/api/discovery/update/backup-all', async (req, res) => {
-      await this.backupDiscoveryJson();
-      res.send({
-        success: true
-      })
     })
 
     this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
-      await this.backupMonthlyDiscovery();
-      res.send({
-        success: true
-      })
     })
+
 
     this.symbolAllocator = new SymbolAllocator();
 
@@ -187,7 +144,11 @@ class Server {
   async init() {
     this.resetDate = new Date()
 
+    const numWorkers = config.get('numWorkers');
+    this.eventStreamer.prepareChannels(numWorkers);
+
     await this.symbolAllocator.allocate();
+
     this.initPolygon();
 
     // this.cleanDiscoveryFiles();
@@ -196,32 +157,6 @@ class Server {
 
   initPolygon() {
     console.log('STARTED LISTENING POLYGON');
-
-    const handleTradeMessage = (trade) => {
-      /**
-        { ev: 'T',
-          sym: 'KSS',
-          i: 67401404,
-          x: 12,
-          p: 43.16,
-          s: 50,
-          c: [ 14, 37, 41 ],
-          t: 1582572268791,
-          z: 1 
-        }
-       */
-    }
-
-    const handleAggMessage = (agg) => {
-      if (marketWatcher.marketOpen) { // receive only market open
-      }
-    }
-
-    const handleHaltMessage = (data) => {
-    }
-
-    const handleLULDMessage = (data) => {
-    }
 
     const handleStatus = (data) => {
       this.polygonStatus = data;
@@ -236,27 +171,19 @@ class Server {
       });
 
       this.polygonClient.on('message', (message: PolygonEvent) => {
+        let channelId;
         if (message.t === 'Status') {
           handleStatus(message.c);
-        } else if (message.t === 'T') {
-          handleTradeMessage(message.c);
-        } else if (message.t === 'A') {
-          handleAggMessage(message.c);
-        } else if (message.t === 'S') {
-          handleHaltMessage(message.c);
-        } else if (message.t === 'L') {
-          handleLULDMessage(message.c);
+        } else if (message.t === 'T' || message.t === 'A') {
+          channelId = this.symbolAllocator.getWorkerId(message.c.sym);
+        } else if (message.t === 'S' || message.t === 'L') {
+          channelId = this.symbolAllocator.getWorkerId(message.c.S);
         }
+        this.eventStreamer.emit(channelId, message);
       });
     }
 
     forkProcess();
-  }
-
-  receiveTradeMessage(trade: Trade) {
-  }
-
-  receiveAggregate(agg: Aggregate) {
   }
 
   async getDiscoveryData(timeframe = null) {
