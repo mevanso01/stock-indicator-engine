@@ -23,11 +23,12 @@ import Security = require('../types/Security');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
 
-import marketWatcher from '../services/MarketWatcher';
+import SymbolAllocator from './SymbolAllocator';
 import { PolygonCommand, PolygonEvent } from './PolygonProcessor';
+import RedisServiceClient from '../services/RedisServiceClient';
+import marketWatcher from '../services/MarketWatcher';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
-import SymbolAllocator from './SymbolAllocator';
 
 
 const s3          = new S3({ region: 'us-east-1' });
@@ -48,6 +49,11 @@ class Server {
     console.log('Number of Cores:', os.cpus().length)
 
     this.app = app;
+
+    // Register RedisServiceClient in container
+    const redisServiceClient = new RedisServiceClient();
+    DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
+    redisServiceClient.initClient();
 
     this.app.get('/status', async (req, res) => {
       const polygon_status = await marketWatcher.checkMarket()

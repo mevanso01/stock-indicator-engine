@@ -3,6 +3,8 @@ import _ = require('lodash');
 
 import { getGroupedDailyBars } from "../services/Api";
 
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
 import config = require('../config/Config');
 
 export default class SymbolAllocator {
@@ -14,11 +16,69 @@ export default class SymbolAllocator {
     this.assignInfo = {};
   }
 
+  async loadFromRedis(): Promise<boolean> {
+    let loaded = false;
+
+    const numWorkers = config.get('numWorkers');
+
+    // Load data from Redis
+    const redisServiceClient = DI_container.get(DI_TOKENS.redisServiceClient);
+    const data = await redisServiceClient.getSymbolAllocationInfo();
+
+    // Validate data
+    if (data) {
+      // Validate date
+      const today = moment().tz('America/New_York').format('YYYY-MM-DD');
+      if (data.date === today) {
+        // Validate info
+        if (data.info && Object.keys(data.info).length === 26) {
+          let infoValid = true;
+          for (const key in data.info) {
+            if (key < 'A' || key > 'Z') {
+              infoValid = false;
+              break;
+            }
+            const workerId = parseInt(data.info[key]);
+            if (isNaN(workerId) || workerId < 0 || workerId >= numWorkers) {
+              infoValid = false;
+              break;
+            }
+          }
+          if (infoValid) {
+            this.assignInfo = data.info;
+            loaded = true;
+          }
+        }
+      }
+    }
+
+    return loaded;
+  }
+
+  async persistToRedis() {
+    const today = moment().tz('America/New_York').format('YYYY-MM-DD');
+    const data = {
+      date: today,
+      info: this.assignInfo
+    }
+    const redisServiceClient = DI_container.get(DI_TOKENS.redisServiceClient);
+    redisServiceClient.persistSymbolAllocationInfo(data);
+  }
+
   async allocate() {
+    const loadedFromRedis = await this.loadFromRedis();
+    if (loadedFromRedis) {
+      console.log(this.constructor.name, 'Info loaded from Redis');
+      return;
+    }
+
+    console.log(this.constructor.name, 'Reassigning symbol categories...');
+
     const numWorkers = config.get('numWorkers');
 
     let tradeCountInfo: Array<any>;
 
+    // Fetch symbol list with transaction count for previous market open day
     const currentDate = moment().tz('America/New_York').subtract(1, 'd');
     const tryLimit = 7;
     let tryCnt = 0;
@@ -43,6 +103,7 @@ export default class SymbolAllocator {
       };
     }
 
+    // Categorize symbols into first alphabet and assign to workers
     if (tradeCountInfo) {
       for (const item of tradeCountInfo) {
         const symbol = item.T.toUpperCase();
@@ -63,6 +124,9 @@ export default class SymbolAllocator {
         this.assignInfo[item.alphaBet] = i;
       }
     }
+
+    // Persist to Redis
+    await this.persistToRedis();
   }
 
   weightedChunk (list: Array<AlphaBetInfo> , chunkCnt: number): Array<Array<AlphaBetInfo>> {

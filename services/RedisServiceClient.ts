@@ -26,6 +26,21 @@ class RedisServiceClient {
    * }
    */
 
+  /**
+   * ==========================================
+   * ========== Symbol Allocation Info ========
+   * ==========================================
+   * 
+   * _sym_alloc: {
+   *    date: 'YYYY-MM-DD',
+   *    info: {
+   *        'A': 0,
+   *        'B': 2,
+   *        ...
+   *        'Z': 1
+   *    }
+   * }
+   */
 
   constructor() {
     this.connected = false;
@@ -137,6 +152,22 @@ class RedisServiceClient {
       await this.cluster.SET(halt.symbol, JSON.stringify(symbolData));
     } catch (e) {
       console.log(this.constructor.name, 'Error', e);
+    }
+  }
+
+  async getSymbolAllocationInfo() {
+    try {
+      return JSON.parse(await this.cluster.GET('_sym_alloc'));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async persistSymbolAllocationInfo(data) {
+    try {
+      await this.cluster.SET('_sym_alloc', JSON.stringify(data));
+    } catch (e) {
+      console.log(this.constructor.name, 'persistSymbolAllocationInfo Error:', e);
     }
   }
 }
