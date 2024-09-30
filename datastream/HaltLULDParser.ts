@@ -4,17 +4,19 @@ import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import TradePrice = require('../types/TradePrice');
 
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
 const test_symbols = (process.env.TEST_SYMBOLS || 'TEST').split(',');
 
 class HaltLULDParser extends Stream.Transform {
   securityDatastore: SecurityDatastore;
   rtStream: Stream.Transform;
 
-  constructor(securityDatastore: SecurityDatastore, rtStream: Stream.Transform) {
+  constructor() {
     super({ objectMode: true });
 
-    this.securityDatastore = securityDatastore;
-    this.rtStream = rtStream;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
+    this.rtStream = DI_container.get(DI_TOKENS.rtStream);
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types

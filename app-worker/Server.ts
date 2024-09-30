@@ -444,7 +444,7 @@ class Server {
 
 
     // Discovery Realtime update handling
-    const rtUpdateBatcher = new RealtimeUpdateBatcher(this.securityDatastore, config);
+    const rtUpdateBatcher = new RealtimeUpdateBatcher(config);
     const rtUpdateCompressor = new RealtimeUpdateCompressor();
     this.rtStream
       .pipe(rtUpdateBatcher)
@@ -458,28 +458,27 @@ class Server {
     this.st = new Stream.Transform({ objectMode: true });
     this.st
       .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
-      .pipe(new SignificanceFilter(this.securityDatastore))
-      .pipe(new TrendingRecorder(this.securityDatastore, config))
-      .pipe(new TradeCounter(this.securityDatastore))
-      .pipe(new YearHighLowRecorder(this.securityDatastore))
+      .pipe(new SignificanceFilter())
+      .pipe(new TrendingRecorder(config))
+      .pipe(new TradeCounter())
+      .pipe(new YearHighLowRecorder())
 
     // Process Aggregate Event from Polygon
-    this.aggFilter = new AggFilter(this.securityDatastore)
+    this.aggFilter = new AggFilter()
     this.agStream = new Stream.Transform({ objectMode: true });
     this.agStream
       .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(this.aggFilter)
 
     this.priceStream = new Stream.Transform({ objectMode: true });
-    this.priceFilter = new TradePriceFilter(this.securityDatastore);
+    this.priceFilter = new TradePriceFilter();
     this.priceStream
       .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(this.priceFilter)
 
     // Process Halt | LULD events from Alpaca
     this.haltLULDStream = new Stream.Transform({ objectMode: true });
-    this.haltLULDStream
-      .pipe(new HaltLULDParser(this.securityDatastore, this.rtStream));
+    this.haltLULDStream.pipe(new HaltLULDParser());
 
     if (process.env.NODE_ENV === 'production') {
       this.init();

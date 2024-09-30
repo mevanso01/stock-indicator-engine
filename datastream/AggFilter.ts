@@ -1,15 +1,16 @@
 import Stream = require("stream");
-import Aggregate = require("../types/Aggregate");
 import SecurityDatastore = require("../app-worker/SecurityDatastore");
-import Security = require("../types/Security");
+import Aggregate = require("../types/Aggregate");
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class AggFilter extends Stream.Transform {
   securityDatastore: SecurityDatastore;
   lastSaved = 0
 
-  constructor(securityDatastore: SecurityDatastore) {
+  constructor() {
     super({ objectMode: true });
-    this.securityDatastore = securityDatastore;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types

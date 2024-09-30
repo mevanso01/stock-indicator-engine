@@ -4,13 +4,15 @@ import SecurityDatastore = require("../app-worker/SecurityDatastore");
 import Security = require("../types/Security");
 import Trade = require("../types/Trade");
 
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
 class YearHighLowRecorder extends Stream.Transform {
   securityDatastore: SecurityDatastore;
 
-  constructor(securityDatastore: SecurityDatastore) {
+  constructor() {
     super({ objectMode: true });
 
-    this.securityDatastore = securityDatastore;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types

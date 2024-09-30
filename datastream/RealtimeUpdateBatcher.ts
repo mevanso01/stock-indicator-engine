@@ -5,16 +5,18 @@ import AlpacaHalt = require('../types/AlpacaHalt');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import { RealtimeUpdateChunk, RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
 
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
 class RealtimeUpdateBatcher extends Stream.Transform {
   _config;
   securityDatastore: SecurityDatastore;
   buffer: Map<string, RealtimeUpdateItem>;
 
-  constructor(securityDatastore: SecurityDatastore, config: any) {
+  constructor(config: any) {
     super({ objectMode: true });
 
     this._config = config;
-    this.securityDatastore = securityDatastore;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
     this.buffer = new Map();
 
     setInterval(() => this.flushBuffer(), this._config.get('realtimeEmitFrequency'));
