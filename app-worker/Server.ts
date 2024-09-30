@@ -635,8 +635,21 @@ class Server {
     }
 
     this.eventReceiver.listen();
-    this.eventReceiver.on('polygon', message => {
-      // TODO:
+    this.eventReceiver.on('polygon', msgStr => {
+      try {
+        const message = JSON.parse(msgStr);
+        if (message.t === 'Status') {
+          handleStatus(message.c);
+        } else if (message.t === 'T') {
+          handleTradeMessage(message.c);
+        } else if (message.t === 'A') {
+          handleAggMessage(message.c);
+        } else if (message.t === 'S') {
+          handleHaltMessage(message.c);
+        } else if (message.t === 'L') {
+          handleLULDMessage(message.c);
+        }
+      } catch (e) {}
     })
   }
 
