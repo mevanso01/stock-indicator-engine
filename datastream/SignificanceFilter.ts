@@ -1,7 +1,6 @@
 ﻿import Stream = require("stream");
 import Trade = require("../types/Trade");
 import SecurityDatastore = require("../app-worker/SecurityDatastore");
-import Security = require("../types/Security");
 
 class SignificanceFilter extends Stream.Transform {
   securityDatastore: SecurityDatastore;
@@ -23,31 +22,29 @@ class SignificanceFilter extends Stream.Transform {
 
     let security = this.securityDatastore.getSecurity(trade.symbol);
 
-    if (!security) {
-      security = new Security(trade.symbol);
+    if (security) {
+      trade.avgVolume = security.avgVolume;
+
+      const latestHighPrice = (security.latestHigh || ({} as any)).price || 0;
+      const latestLowPrice = (security.latestLow || ({} as any)).price || 0;
+
+      if (latestHighPrice === 0 && latestLowPrice === 0) {
+        this.securityDatastore.setSecurity(security);
+        this.push(trade);
+      } else if (trade.price > latestHighPrice) {
+        this.securityDatastore.setSecurity(security);
+        this.push(trade);
+      } else if (trade.price === latestHighPrice) {
+        /* empty */
+      } else if (trade.price === latestLowPrice) {
+        /* empty */
+      } else if (trade.price < latestLowPrice || latestLowPrice === 0) {
+        this.securityDatastore.setSecurity(security);
+        this.push(trade);
+      }
+
+      this.securityDatastore.setSecurity(security);
     }
-
-    trade.avgVolume = security.avgVolume;
-
-    const latestHighPrice = (security.latestHigh || ({} as any)).price || 0;
-    const latestLowPrice = (security.latestLow || ({} as any)).price || 0;
-
-    if (latestHighPrice === 0 && latestLowPrice === 0) {
-      this.securityDatastore.setSecurity(security);
-      this.push(trade);
-    } else if (trade.price > latestHighPrice) {
-      this.securityDatastore.setSecurity(security);
-      this.push(trade);
-    } else if (trade.price === latestHighPrice) {
-      /* empty */
-    } else if (trade.price === latestLowPrice) {
-      /* empty */
-    } else if (trade.price < latestLowPrice || latestLowPrice === 0) {
-      this.securityDatastore.setSecurity(security);
-      this.push(trade);
-    }
-
-    this.securityDatastore.setSecurity(security);
 
     done();
   }

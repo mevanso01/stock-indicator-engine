@@ -36,7 +36,8 @@ class TradePriceFilter extends Stream.Transform {
       let security = this.securityDatastore.getSecurity(trade.symbol);
       if (!security) {
         console.log('PriceFilter unable to find security for symbol: ' + trade.symbol);
-        security = new Security(trade.symbol); 
+        done();
+        return;
       }
       if (!security.priorDayLast) {
         security.priorDayLast = trade.price

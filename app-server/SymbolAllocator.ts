@@ -177,6 +177,11 @@ export default class SymbolAllocator {
     }
   }
 
+  isMySymbol(symbol: string) {
+    const alphaBet = (symbol || "").charAt(0).toUpperCase();
+    return this.myCategories.includes(alphaBet);
+  }
+
   getWorkerId(symbol: string) {
     return this.assignInfo[(symbol || "").toUpperCase().charAt(0)];
   }

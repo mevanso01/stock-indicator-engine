@@ -20,7 +20,9 @@ class TradeCounter extends Stream.Transform {
     let security: Security = this.securityDatastore.getSecurity(trade.symbol);
 
     if (!security) {
-      security = new Security(trade.symbol);
+      console.log('TradeCounter unable to find security for symbol: ' + trade.symbol);
+      done();
+      return;
     }
 
     let isValid = false

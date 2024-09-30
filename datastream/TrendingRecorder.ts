@@ -20,19 +20,17 @@ class TrendingRecorder extends Stream.Transform {
     const trade: Trade = chunk;
     let security =  this.securityDatastore.getSecurity(trade.symbol);
 
-    if (!security) {
-      security = new Security(trade.symbol);
+    if (security) {
+      if (
+        security.lastTrendingAt != null &&
+        Date.now() - security.lastTrendingAt.valueOf() <
+          this.config.get("trendingStatusCacheTime")
+      ) {
+        trade.isTrending = true;
+      }
+  
+      this.push(trade);
     }
-
-    if (
-      security.lastTrendingAt != null &&
-      Date.now() - security.lastTrendingAt.valueOf() <
-        this.config.get("trendingStatusCacheTime")
-    ) {
-      trade.isTrending = true;
-    }
-
-    this.push(trade);
 
     done();
   }

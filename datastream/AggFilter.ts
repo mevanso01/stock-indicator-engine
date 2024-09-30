@@ -39,18 +39,17 @@ class AggFilter extends Stream.Transform {
           agg.symbol +
           '"', agg
         );
-        security = new Security(agg.symbol);
+      } else {
+        if (!(security.lastTradePrice > 0)) { // Fix the last trade price if not exists
+          security.lastTradePrice = agg.tickClosePrice
+        }
+        security.AV = agg.AV
+
+        security.onReceiveAgg(agg)
+
+        this.securityDatastore.setSecurity(security);
+        // this.push(agg)
       }
-
-      if (!(security.lastTradePrice > 0)) { // Fix the last trade price if not exists
-        security.lastTradePrice = agg.tickClosePrice
-      }
-      security.AV = agg.AV
-
-      security.onReceiveAgg(agg)
-
-      this.securityDatastore.setSecurity(security);
-      // this.push(agg)
     } catch (e) {
       console.error('Failed to save new agg:', agg, e)
     }

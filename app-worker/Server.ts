@@ -449,7 +449,7 @@ class Server {
     // Process Trade event from Polygon
     this.st = new Stream.Transform({ objectMode: true });
     this.st
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
+      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(new SignificanceFilter(this.securityDatastore))
       .pipe(new TrendingRecorder(this.securityDatastore, config))
       .pipe(new TradeCounter(this.securityDatastore))
@@ -459,13 +459,13 @@ class Server {
     this.aggFilter = new AggFilter(this.securityDatastore)
     this.agStream = new Stream.Transform({ objectMode: true });
     this.agStream
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
+      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(this.aggFilter)
 
     this.priceStream = new Stream.Transform({ objectMode: true });
     this.priceFilter = new TradePriceFilter(this.securityDatastore);
     this.priceStream
-      .pipe(new MissingSymbolSupplier(this.securityDatastore, this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
+      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
       .pipe(this.priceFilter)
 
     // Process Halt | LULD events from Alpaca

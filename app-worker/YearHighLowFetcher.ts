@@ -55,15 +55,8 @@ class YearHighLowFetcher {
       const data = JSON.parse(response)
 
       let security: Security = this._securityDatastore.getSecurity(symbol);
-      if (!security) {
-        security = new Security(symbol);
-      }
 
-      if (security.symbol === null || security === undefined) {
-        security = new Security(symbol);
-      }
-
-      if (Array.isArray(data) && data.length) {
+      if (security && Array.isArray(data) && data.length) {
         security.yearHigh = data[0].yearHigh;
         security.yearLow = data[0].yearLow;
         security.avgVolume = data[0].avgVolume; // or avg30Volume

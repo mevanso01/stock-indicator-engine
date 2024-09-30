@@ -1,19 +1,16 @@
 ﻿import Stream = require("stream");
 
 import SecurityDatastore = require("../app-worker/SecurityDatastore");
-import YearHighLowFetcher = require('../app-worker/YearHighLowFetcher');
 import Security = require("../types/Security");
 import Trade = require("../types/Trade");
 
 class YearHighLowRecorder extends Stream.Transform {
   securityDatastore: SecurityDatastore;
-  fetcher: YearHighLowFetcher;
 
   constructor(securityDatastore: SecurityDatastore) {
     super({ objectMode: true });
 
     this.securityDatastore = securityDatastore;
-    this.fetcher = new YearHighLowFetcher(securityDatastore);
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
@@ -35,21 +32,16 @@ class YearHighLowRecorder extends Stream.Transform {
     const security: Security = this.securityDatastore.getSecurity(trade.symbol);
 
     if (null == security) {
-      // console.log(
-      //   'YearHighLowRecorder unable to find security for symbol "' +
-      //   trade.symbol +
-      //   '"'
-      // );
-      this.fetcher.fetchOne(trade.symbol, () => {
-        this.record(trade)
-        // this.push(trade);
-        done();
-      })
+      console.log(
+        'YearHighLowRecorder unable to find security for symbol "' +
+        trade.symbol +
+        '"'
+      );
     } else {
       this.record(trade)
       // this.push(trade);
-      done();
     }
+    done();
   }
 
   record(trade) {
