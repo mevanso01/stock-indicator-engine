@@ -2,7 +2,7 @@
 import Bluebird = require("bluebird");
 import _ = require("lodash");
 
-import SecurityDatastore = require("./SecurityDatastore");
+import SecurityDatastore = require("../app-worker/SecurityDatastore");
 
 import Security = require("../types/Security");
 
