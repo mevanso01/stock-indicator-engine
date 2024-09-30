@@ -1,16 +1,11 @@
 import OS = require('os-utils')
 import {
   S3,
-  CopyObjectCommand,
-  DeleteObjectsCommand,
   GetObjectCommand,
   ListObjectsV2Command
 } from '@aws-sdk/client-s3';
 import os = require('os');
-import path = require('path');
-import { ChildProcess, fork } from 'child_process';
 import moment = require('moment-timezone');
-import socketio = require('socket.io');
 import Stream = require('stream');
 import { uniqBy } from 'lodash';
 
@@ -21,10 +16,13 @@ import SymbolFetcher = require('./SymbolFetcher');
 import SiccodeFetcher = require('./SiccodeFetcher');
 import IndicesFetcher = require('./IndicesFetcher');
 import YearHighLowFetcher = require('./YearHighLowFetcher');
+import ClosePriceFetcher = require('./ClosePriceFetcher');
 import SnapShotFetcher = require('./SnapShotFetcher');
+import TrendingFetcher = require('./TrendingFetcher');
+import NewsFetcher = require('./NewsFetcher');
 
 import config = require('../config/Config');
-import marketWatcher from '../services/MarketWatcher';
+import SymbolAllocator from '../app-server/SymbolAllocator';
 
 import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
@@ -32,15 +30,11 @@ import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
-import { PolygonCommand, PolygonEvent } from '../app-server/PolygonProcessor';
-import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
 
-import TrendingFetcher = require('./TrendingFetcher');
-import NewsFetcher = require('./NewsFetcher');
 import NewsFilterClient from './NewsFilterClient';
 import RedisServiceClient from '../services/RedisServiceClient';
+import marketWatcher from '../services/MarketWatcher';
 import DiscoveryRedisUpdater from './DiscoveryRedisUpdater';
-import ClosePriceFetcher = require('./ClosePriceFetcher');
 
 import SignificanceFilter = require('../datastream/SignificanceFilter');
 import TrendingRecorder = require('../datastream/TrendingRecorder');
@@ -63,43 +57,44 @@ const DISCOVERY_FOLDER    = process.env.DISCOVERY_FOLDER;
 
 
 class Server {
+  app: any;
+  symbolAllocator: SymbolAllocator;
   securityDatastore: SecurityDatastore;
   siccodeMap: SiccodeMap;
+  symbolSeeder: SymbolSeeder;
   snapShotFetcher: SnapShotFetcher;
   trendingFetcher: TrendingFetcher;
-  chunkSize = 8000;
-  symbolSeeder: SymbolSeeder;
   symbolFetcher: SymbolFetcher;
   siccodeFetcher: SiccodeFetcher;
-  newsFetcher: NewsFetcher;
-  aws;
-  polygonClient: ChildProcess = null;
-  newsFilterClient: NewsFilterClient;
-  st: Stream.Transform; // Process T(Trade) event from Polygon
-  agStream: Stream.Transform; // Process AM(Aggregate) event 
-  priceStream: Stream.Transform;
-  rtStream: Stream.Transform;
-  haltLULDStream: Stream.Transform;   // Process Alpaca Halt | LULD events
-  app: any;
-  polygonStatus = null;
   indicesFetcher: IndicesFetcher;
   yearHighLowFetcher: YearHighLowFetcher;
   aggFilter: AggFilter;
   priceFilter: TradePriceFilter;
   closePriceFetcher: ClosePriceFetcher;
+  newsFetcher: NewsFetcher;
+  newsFilterClient: NewsFilterClient;
+
+  st: Stream.Transform; // Process T(Trade) event from Polygon
+  agStream: Stream.Transform; // Process AM(Aggregate) event 
+  priceStream: Stream.Transform;
+  rtStream: Stream.Transform;
+  haltLULDStream: Stream.Transform;   // Process Alpaca Halt | LULD events
+
+  polygonStatus = null;
   resetDate: Date;
   streamBackup: Array<any> = [];
   streamBkResetDate: Date;
 
-  discoveryJsonUpdateProcess: ChildProcess = null;
-  hasChangesForDiscoveryJsonUpdate = false;
-  hasChangesForMonthlyDiscoveryBackup = false;
 
-  constructor(io: socketio.Server, app: any) {
+  constructor(app: any) {
     console.log('Server started ********************************');
     console.log('Number of Cores:', os.cpus().length)
 
     this.app = app;
+
+    // Register SymbolAllocator
+    this.symbolAllocator = new SymbolAllocator();
+    DI_container.bind(DI_TOKENS.symbolAllocator).toConstant(this.symbolAllocator);
 
     // Register rtStream in container
     this.rtStream = new Stream.Transform({ objectMode: true });
@@ -126,15 +121,11 @@ class Server {
     this.siccodeMap = new SiccodeMap();
 
     this.app.get('/status', async (req, res) => {
-      const polygon_status = await marketWatcher.checkMarket()
       OS.cpuUsage((v) => {
         const free_memory = OS.freememPercentage()
         res.send({
           cpu_usage: v,
           free_memory,
-          polygon: this.polygonStatus,
-          market_open: marketWatcher.marketOpen,
-          polygon_status,
           reset_date: this.resetDate ? this.resetDate.toUTCString() : 'null',
           ds_reset_date: this.securityDatastore._resetDate ? this.securityDatastore._resetDate.toUTCString() : 'null',
         })
@@ -389,17 +380,6 @@ class Server {
     })
 
     this.app.post('/api/backup_discovery', async (req, res) => {
-      this.backupDiscoveryData();
-      res.send({
-        status: 'success'
-      })
-    })
-
-    this.app.post('/api/connect', async (req, res) => {
-      const command: PolygonCommand = {
-        t: 'Connect'
-      }
-      this.polygonClient && this.polygonClient.send(command);
       res.send({
         status: 'success'
       })
@@ -413,18 +393,6 @@ class Server {
     this.app.post('/api/last/:symbol', async (req, res) => {
       await this.closePriceFetcher.single(req.params.symbol)
       res.send(this.securityDatastore.getSecurity(req.params.symbol))
-    })
-
-    this.app.post('/api/filtered-alert', async (req, res) => {
-      const { user_id, symbols } = req.body;
-      if (!isNaN(user_id) && Array.isArray(symbols)) {
-        io.in('user_' + user_id).emit('filteredAlerts', symbols)
-        io.in('streamer').emit('filteredAlerts', {
-          user_id,
-          symbols
-        })
-      }
-      res.send('OK')
     })
 
     this.app.post('/api/reset', async (req, res) => {
@@ -445,14 +413,12 @@ class Server {
     })
 
     this.app.post('/api/discovery/update/backup-all', async (req, res) => {
-      await this.backupDiscoveryJson();
       res.send({
         success: true
       })
     })
 
     this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
-      await this.backupMonthlyDiscovery();
       res.send({
         success: true
       })
@@ -477,10 +443,7 @@ class Server {
       .pipe(rtUpdateCompressor);
 
     rtUpdateCompressor.on('readable', () => {
-      let updates;
-      while ((updates = rtUpdateCompressor.read()) != null) {
-        io.in('streamer').emit('discovery', updates);
-      }
+      // TODO:
     })
 
     // Process Trade event from Polygon
@@ -518,8 +481,14 @@ class Server {
   async dailyReset() {
     this.resetDate = new Date()
     try {
+      this.symbolAllocator.reset();
       this.securityDatastore.reset();
       this.securityDatastore.fetch52wkData();
+
+      await this.symbolAllocator.loadFromRedis();
+      if (!this.symbolAllocator.isLoaded) {
+        return;
+      }
 
       await this.loadDiscoveryBaseData();
 
@@ -534,8 +503,6 @@ class Server {
       await this.closePriceFetcher.fetchAll()
       await this.newsFetcher.fetchAll()
       this.snapShotFetcher.fetchAll()
-
-      // this.cleanDiscoveryFiles();
     } catch (e) {
       console.info('Daily Reset Failed', e)
     }
@@ -543,6 +510,11 @@ class Server {
 
   async init() {
     this.resetDate = new Date()
+
+    await this.symbolAllocator.loadFromRedis();
+    if (!this.symbolAllocator.isLoaded) {
+      return;
+    }
 
     await this.loadDiscoveryBaseData();
 
@@ -568,9 +540,6 @@ class Server {
     this.initPolygon();
 
     this.securityDatastore.initScheduledUpdate();
-
-    // this.cleanDiscoveryFiles();
-    this.scheduleDiscoveryBackup();
   }
 
   initPolygon() {
@@ -654,31 +623,6 @@ class Server {
     const handleStatus = (data) => {
       this.polygonStatus = data;
     }
-
-    const forkProcess = () => {
-      this.polygonClient = fork(path.resolve(__dirname, 'PolygonProcessor.js'));
-
-      this.polygonClient.on('exit', () => {
-        this.polygonClient = null;
-        forkProcess();
-      });
-
-      this.polygonClient.on('message', (message: PolygonEvent) => {
-        if (message.t === 'Status') {
-          handleStatus(message.c);
-        } else if (message.t === 'T') {
-          handleTradeMessage(message.c);
-        } else if (message.t === 'A') {
-          handleAggMessage(message.c);
-        } else if (message.t === 'S') {
-          handleHaltMessage(message.c);
-        } else if (message.t === 'L') {
-          handleLULDMessage(message.c);
-        }
-      });
-    }
-
-    forkProcess();
   }
 
   receiveTradeMessage(trade: Trade) {
@@ -852,161 +796,6 @@ class Server {
     } catch (err) {
       console.log(err);
       return;
-    }
-  }
-
-  scheduleDiscoveryBackup() {
-    this.initDiscoveryJsonUpdateProcess();
-    this.scheduleDiscoveryJsonUpdate();
-    this.scheduleMonthlyDiscoveryBackup();
-
-    // Clean old disovery files every 24 hours
-    // setInterval(() => {
-    //   this.cleanDiscoveryFiles();
-    // }, 24 * 60 * 60 * 1000);
-  }
-
-  initDiscoveryJsonUpdateProcess() {
-    const forkProcess = () => {
-      this.discoveryJsonUpdateProcess = fork(path.resolve(__dirname, 'DiscoveryJsonUpdater.js'));
-
-      this.discoveryJsonUpdateProcess.on('exit', () => {
-        this.discoveryJsonUpdateProcess = null;
-        forkProcess();
-      });
-    }
-
-    forkProcess();
-  }
-
-  scheduleDiscoveryJsonUpdate() {
-    this.hasChangesForDiscoveryJsonUpdate = false;
-  }
-
-  async backupDiscoveryJson() {
-    if (!marketWatcher.marketOpen && !this.hasChangesForDiscoveryJsonUpdate) {
-      return;
-    }
-
-    this.hasChangesForDiscoveryJsonUpdate = marketWatcher.marketOpen;
-
-    try {
-      const data = await this.getDiscoveryData();
-      const command: DiscoveryJsonUpdateCommand = {
-        data,
-        dailyS3: true,
-        dailyCdn: true,
-        dailyCdnInvalidation: config.get('cdnInvalidation')
-      }
-      this.discoveryJsonUpdateProcess.send(command);
-    } catch (err) {
-      console.log('Error backupDiscoveryJson', err);
-    }
-  }
-
-  scheduleMonthlyDiscoveryBackup() {
-    // Are there data changes after last save?
-    this.hasChangesForMonthlyDiscoveryBackup = false;
-  }
-
-  async backupMonthlyDiscovery() {
-    if (!marketWatcher.marketOpen && !this.hasChangesForMonthlyDiscoveryBackup) {
-      return;
-    }
-
-    this.hasChangesForMonthlyDiscoveryBackup = marketWatcher.marketOpen;
-
-    for (const sset of this.securityDatastore._monthlyBaseData) {
-      const command: DiscoveryJsonUpdateCommand = {
-        data: Array.from(sset.data.values()),
-        monthlyS3: true,
-        monthlyS3Key: sset.s3Key
-      }
-      this.discoveryJsonUpdateProcess.send(command);
-    }
-  }
-
-  async backupDiscoveryData() {
-    const folder = DISCOVERY_FOLDER || 'discovery';
-    const backupFolder = `${folder}-bak-${moment().tz('America/New_York').format('YYMMDD')}`;
-
-    try {
-      const listCommand = new ListObjectsV2Command({
-        Bucket: '52highandlows',
-        Prefix: folder + '/' + 'discovery'
-      })
-      const data = await s3.send(listCommand);
-      if (data.Contents.length === 0) {
-        return;
-      }
-
-      for (const item of data.Contents) {
-        const param = {
-          Bucket: '52highandlows',
-          CopySource: '52highandlows' + '/' + item.Key,
-          Key: item.Key.replace(folder, backupFolder)
-        }
-        const copyCommand = new CopyObjectCommand(param)
-        s3.send(copyCommand)
-          .then(() => {
-            console.log('Copied: ', param.Key);
-          })
-          .catch(copyErr => {
-            console.log(copyErr);
-          })
-      }
-    } catch (err) {
-      console.log(err);
-    }
-  }
-
-  async cleanDiscoveryFiles() {
-    const folder = DISCOVERY_FOLDER || 'discovery';
-
-    try {
-      const listCommand = new ListObjectsV2Command({
-        Bucket: '52highandlows',
-        Prefix: folder + '/' + 'discovery-2'
-      })
-      const data = await s3.send(listCommand);
-
-      const deleteList = [];
-      const regex = new RegExp(`^${folder}/discovery-(.+)[.]json$`);
-      for (const item of data.Contents) {
-        const m = regex.exec(item.Key);
-        if (!m) {
-          deleteList.push(item.Key);
-        } else {
-          const timestamp = moment.tz(m[1], 'America/New_York');
-          if (!timestamp.isValid()) {
-            deleteList.push(item.Key);
-          } else {
-            const diff = moment.duration(moment().diff(timestamp))
-            if (diff.asDays() > 31) {
-              deleteList.push(item.Key);
-            }
-          }
-        }
-      }
-
-      if (deleteList.length > 0) {
-        const deleteCommand = new DeleteObjectsCommand({
-          Bucket: '52highandlows',
-          Delete: {
-            Objects: [
-              ...deleteList.map(key => {
-                return {
-                  Key: key
-                }
-              })
-            ],
-            Quiet: false
-          }
-        })
-        await s3.send(deleteCommand);
-      }
-    } catch(err) {
-      console.log(err);
     }
   }
 }

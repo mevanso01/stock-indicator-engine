@@ -86,6 +86,9 @@ class Server {
     this.app.get('/api/trade-count/:symbol/:timeframe', (req, res) => {
     });
 
+    this.app.post('/api/filtered-alert', async (req, res) => {
+    })
+
     // TEST API to check agg saving
     this.app.post('/api/test_agg', (req, res) => {
     });

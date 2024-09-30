@@ -205,10 +205,16 @@ const config = convict({
     env: "KAFKA_POLYGON_TOPIC_REPLICA_FACTOR"
   },
   instanceType: {
-    doc: "Instance type: master or worker",
+    doc: "Instance type: master/worker",
     format: String,
     default: "master",
     env: "INSTANCE_TYPE"
+  },
+  workerId: {
+    doc: "Worker instance id",
+    format: Number,
+    default: 0,
+    env: "WORKER_ID"
   }
 });
 

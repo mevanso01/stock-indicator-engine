@@ -79,7 +79,7 @@ function initWorker() {
     }
 
     // TODO: reactivate it later
-    new Server(null, app);
+    new Server(app);
   }
 
   main().catch(err => {

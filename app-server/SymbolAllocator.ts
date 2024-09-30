@@ -11,9 +11,17 @@ export default class SymbolAllocator {
   private assignInfo: {
     [key: string]: number;
   }
+  private myCategories: Array<string>;
+  public isLoaded = false;
 
   constructor() {
     this.assignInfo = {};
+    this.myCategories = [];
+  }
+
+  reset() {
+    this.assignInfo = {};
+    this.myCategories = [];
   }
 
   async loadFromRedis(): Promise<boolean> {
@@ -51,6 +59,9 @@ export default class SymbolAllocator {
         }
       }
     }
+
+    this.isLoaded = loaded;
+    this.updateMyCategories();
 
     return loaded;
   }
@@ -125,6 +136,8 @@ export default class SymbolAllocator {
       }
     }
 
+    this.isLoaded = true;
+
     // Persist to Redis
     await this.persistToRedis();
   }
@@ -150,6 +163,18 @@ export default class SymbolAllocator {
     }
 
     return chunks;
+  }
+
+  updateMyCategories() {
+    const instanceType = config.get('instanceType');
+    const workerId = config.get('workerId');
+    if (instanceType === 'worker') {
+      for (const category in this.assignInfo) {
+        if (this.assignInfo[category] === workerId) {
+          this.myCategories.push(category);
+        }
+      }
+    }
   }
 
   getWorkerId(symbol: string) {
