@@ -1,4 +1,4 @@
-import { Kafka, Producer } from 'kafkajs';
+import { Consumer, Kafka, Producer } from 'kafkajs';
 
 import config = require('../config/Config');
 
@@ -8,6 +8,7 @@ const connectRetryInterval = 5000;
 class KafkaClient {
   private kafka: Kafka;
   private producer: Producer;
+  private consumer: Consumer;
 
   public connected: boolean;
 
@@ -18,8 +19,6 @@ class KafkaClient {
       clientId: 'discovery-master',
       brokers
     });
-
-    this.initProducer();
   }
 
   async initProducer() {
@@ -78,6 +77,40 @@ class KafkaClient {
       })
     } catch (e) {
       console.log(this.constructor.name, 'sendMessage Error:', e);
+    }
+  }
+
+  async initConsumer(groupId: string) {
+    try {
+      this.consumer = this.kafka.consumer({ groupId });
+
+      await this.consumer.connect();
+
+      this.connected = true;
+      console.log('***Kafka Consumer is ready!');
+    } catch (e) {
+      console.log(this.constructor.name, 'initConsumer Error:', e);
+      setTimeout(() => {
+        this.initConsumer(groupId);
+      }, connectRetryInterval);
+    }
+  }
+
+  async consumeTopic(topic: string, callback: (...args: any[]) => void) {
+    if (!this.connected) {
+      return;
+    }
+    try {
+      await this.consumer.subscribe({
+        topic
+      })
+      await this.consumer.run({
+        eachMessage: async ({ topic, partition, message }) => {
+          callback(message);
+        },
+      })
+    } catch (e) {
+
     }
   }
 }

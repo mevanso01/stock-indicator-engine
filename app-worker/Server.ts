@@ -47,6 +47,9 @@ import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
 import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
 import HaltLULDParser = require('../datastream/HaltLULDParser');
 
+import EventReceiver from './event-receiver';
+import KafkaListener from './event-receiver/KafkaReceiver';
+
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 
@@ -85,6 +88,8 @@ class Server {
   streamBackup: Array<any> = [];
   streamBkResetDate: Date;
 
+  eventReceiver: EventReceiver;
+
 
   constructor(app: any) {
     console.log('Server started ********************************');
@@ -119,6 +124,9 @@ class Server {
     this.newsFilterClient.connect();
 
     this.siccodeMap = new SiccodeMap();
+
+    // Init Polygon Event Listener
+    this.eventReceiver = new KafkaListener();
 
     this.app.get('/status', async (req, res) => {
       OS.cpuUsage((v) => {
@@ -487,6 +495,7 @@ class Server {
 
       await this.symbolAllocator.loadFromRedis();
       if (!this.symbolAllocator.isLoaded) {
+        console.log('Symbol allocation info not found. Exiting...');
         return;
       }
 
@@ -513,6 +522,7 @@ class Server {
 
     await this.symbolAllocator.loadFromRedis();
     if (!this.symbolAllocator.isLoaded) {
+      console.log('Symbol allocation info not found. Exiting...');
       return;
     }
 
@@ -623,6 +633,11 @@ class Server {
     const handleStatus = (data) => {
       this.polygonStatus = data;
     }
+
+    this.eventReceiver.listen();
+    this.eventReceiver.on('polygon', message => {
+      // TODO:
+    })
   }
 
   receiveTradeMessage(trade: Trade) {

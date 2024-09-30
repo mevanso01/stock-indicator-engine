@@ -14,6 +14,7 @@ class KafkaStreamer implements EventStreamer {
 
   constructor () {
     this.kafkaClient = new KafkaClient();
+    this.kafkaClient.initProducer();
   }
 
   async prepareChannels (numChannels: number) {
