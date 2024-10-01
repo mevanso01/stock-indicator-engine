@@ -451,7 +451,10 @@ class Server {
       .pipe(rtUpdateCompressor);
 
     rtUpdateCompressor.on('readable', () => {
-      // TODO:
+      let updates;
+      while ((updates = rtUpdateCompressor.read()) != null) {
+        redisServiceClient.publishRealtimeDiscovery(updates);
+      }
     })
 
     // Process Trade event from Polygon

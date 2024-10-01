@@ -4,6 +4,7 @@ import config = require('../config/Config');
 
 import AlpacaHalt = require('../types/AlpacaHalt');
 
+const _CHANNEL_REALTIME_DISCOVERY = 'CHANNEL_REALTIME_DISCOVERY';
 const RECONNECT_INTERVAL = 5000;
 
 class RedisServiceClient {
@@ -168,6 +169,14 @@ class RedisServiceClient {
       await this.cluster.SET('_sym_alloc', JSON.stringify(data));
     } catch (e) {
       console.log(this.constructor.name, 'persistSymbolAllocationInfo Error:', e);
+    }
+  }
+
+  async publishRealtimeDiscovery(payload: any) {
+    try {
+      await this.cluster.publish(_CHANNEL_REALTIME_DISCOVERY, JSON.stringify(payload));
+    } catch (e) {
+      console.log(this.constructor.name, 'Error publishRealtimeDiscovery', e)
     }
   }
 }
