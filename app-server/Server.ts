@@ -25,6 +25,8 @@ import RedisServiceClient from '../services/RedisServiceClient';
 import DiscoveryRedisClient from '../services/DiscoveryRedisClient';
 import marketWatcher from '../services/MarketWatcher';
 
+import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
+
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 const s3          = new S3({ region: 'us-east-1' });
@@ -46,6 +48,9 @@ class Server {
   discoveryRedisHandler: DiscoveryRedisHandler;
   symbolAllocator: SymbolAllocator = null;
   eventStreamer: EventStreamer = null;
+
+  discoveryJsonUpdateProcess: ChildProcess = null;
+  hasChangesForDiscoveryJsonUpdate = false;
 
   constructor(io: socketio.Server, app: any) {
     console.log('Server started ********************************');
@@ -180,6 +185,10 @@ class Server {
     })
 
     this.app.post('/api/discovery/update/backup-all', async (req, res) => {
+      await this.backupDiscoveryJson();
+      res.send({
+        success: true
+      })
     })
 
     this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
@@ -272,12 +281,41 @@ class Server {
   }
 
   initDiscoveryJsonUpdateProcess() {
+    const forkProcess = () => {
+      this.discoveryJsonUpdateProcess = fork(path.resolve(__dirname, 'DiscoveryJsonUpdater.js'));
+
+      this.discoveryJsonUpdateProcess.on('exit', () => {
+        this.discoveryJsonUpdateProcess = null;
+        forkProcess();
+      });
+    }
+
+    forkProcess();
   }
 
   scheduleDiscoveryJsonUpdate() {
+    this.hasChangesForDiscoveryJsonUpdate = false;
   }
 
   async backupDiscoveryJson() {
+    if (!marketWatcher.marketOpen && !this.hasChangesForDiscoveryJsonUpdate) {
+      return;
+    }
+
+    this.hasChangesForDiscoveryJsonUpdate = marketWatcher.marketOpen;
+
+    try {
+      const data = await this.getDiscoveryData();
+      const command: DiscoveryJsonUpdateCommand = {
+        data,
+        dailyS3: true,
+        dailyCdn: true,
+        dailyCdnInvalidation: config.get('cdnInvalidation')
+      }
+      this.discoveryJsonUpdateProcess.send(command);
+    } catch (err) {
+      console.log('Error backupDiscoveryJson', err);
+    }
   }
 
   scheduleMonthlyDiscoveryBackup() {
