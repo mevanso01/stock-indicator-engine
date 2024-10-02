@@ -1,7 +1,7 @@
 import Polygon from './Polygon';
 
 class PolygonProcessor {
-  polygonClient: Polygon;
+  private polygonClient: Polygon;
 
   constructor() {
     this.polygonClient = new Polygon();

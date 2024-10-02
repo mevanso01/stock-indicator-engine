@@ -5,7 +5,7 @@ import { DiscoveryRedisUpdateMsg } from '../types/DiscoveryRedisUpdateMsg';
 
 
 class DiscoveryRedisUpdater {
-  discoveryRedisUpdateProcess: ChildProcess;
+  private discoveryRedisUpdateProcess: ChildProcess;
 
   constructor() {
   }

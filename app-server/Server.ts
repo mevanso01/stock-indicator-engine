@@ -15,12 +15,14 @@ import SecurityDatastore = require('../app-worker/SecurityDatastore');
 
 import config = require('../config/Config');
 
-import SymbolAllocator from '../services/SymbolAllocator';
 import { PolygonEvent } from './PolygonProcessor';
+import DiscoveryRedisHandler from './DiscoveryRedisHandler';
 import RedisMessageQueue from './redis-message-queue';
 import KafkaStreamer from './event-streamer/KafkaStreamer';
 
+import SymbolAllocator from '../services/SymbolAllocator';
 import RedisServiceClient from '../services/RedisServiceClient';
+import DiscoveryRedisClient from '../services/DiscoveryRedisClient';
 import marketWatcher from '../services/MarketWatcher';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
@@ -41,6 +43,7 @@ class Server {
   polygonStatus = null;
 
   redisMessageQueue: RedisMessageQueue;
+  discoveryRedisHandler: DiscoveryRedisHandler;
   symbolAllocator: SymbolAllocator = null;
   eventStreamer: EventStreamer = null;
 
@@ -55,6 +58,11 @@ class Server {
     DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
     redisServiceClient.initClient();
 
+    // Register DiscoveryRedisClient in container
+    const discoveryRedisClient = new DiscoveryRedisClient();
+    DI_container.bind(DI_TOKENS.discoveryRedisClient).toConstant(discoveryRedisClient);
+    discoveryRedisClient.init();
+
     // Register SecurityDatastore in container
     this.securityDatastore = new SecurityDatastore();
     DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
@@ -65,6 +73,9 @@ class Server {
 
     // Init Redis Message Queue
     this.redisMessageQueue = new RedisMessageQueue();
+
+    // Init DiscoveryRedisHandler
+    this.discoveryRedisHandler = new DiscoveryRedisHandler();
 
     this.app.get('/status', async (req, res) => {
       const polygon_status = await marketWatcher.checkMarket()
@@ -192,7 +203,8 @@ class Server {
 
     await this.symbolAllocator.allocate();
     if (this.symbolAllocator.isNewlyAllocated) {
-      this.redisMessageQueue.publishWorkerInit();
+      await this.discoveryRedisHandler.resetStore();
+      await this.redisMessageQueue.publishWorkerInit();
     }
 
     this.initPolygon();

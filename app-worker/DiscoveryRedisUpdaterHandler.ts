@@ -4,7 +4,7 @@ import { DiscoveryRedisUpdateMsg } from '../types/DiscoveryRedisUpdateMsg';
 
 
 class DiscoveryRedisUpdaterHandler {
-  discoveryRedisClient: DiscoveryRedisClient;
+  private discoveryRedisClient: DiscoveryRedisClient;
 
   constructor() {
     console.log('Child Process running for DiscoveryRedisUpdaterHandler');

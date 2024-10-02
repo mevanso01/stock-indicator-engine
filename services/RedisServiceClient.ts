@@ -12,17 +12,18 @@ export const _CHANNEL_REALTIME_DISCOVERY = 'CHANNEL_REALTIME_DISCOVERY';
 const RECONNECT_INTERVAL = 5000;
 
 class RedisServiceClient {
-  connected:    boolean
-  hasSubscriber: boolean
+  public connected:    Boolean
 
-  cluster!:     RedisClusterType
-  subscriber!:  RedisClusterType
+  public cluster!:     RedisClusterType
+  private subscriber!:  RedisClusterType
+
+  private hasSubscriber: boolean
   private reconnectTimerId!: NodeJS.Timeout | null;
 
-  callbacks: {
+  private callbacks: {
     [channel: string]: Array<(payload) => void>
   } = {}
-  subscribeHandlers: {
+  private subscribeHandlers: {
     [channel: string]: () => void
   }
 
