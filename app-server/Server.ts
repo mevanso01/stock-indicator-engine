@@ -2,7 +2,14 @@ import OS = require('os-utils')
 import os = require('os');
 import path = require('path');
 import { ChildProcess, fork } from 'child_process';
+import moment = require('moment-timezone');
 import socketio = require('socket.io');
+import {
+  S3,
+  CopyObjectCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command
+} from '@aws-sdk/client-s3';
 
 import SecurityDatastore = require('../app-worker/SecurityDatastore');
 
@@ -17,6 +24,11 @@ import RedisServiceClient from '../services/RedisServiceClient';
 import marketWatcher from '../services/MarketWatcher';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
+const s3          = new S3({ region: 'us-east-1' });
+
+const TEST_SYMBOLS        = process.env.TEST_SYMBOLS;
+const DISCOVERY_FOLDER    = process.env.DISCOVERY_FOLDER;
 
 
 class Server {
@@ -77,6 +89,9 @@ class Server {
     });
 
     this.app.get('/api/sector/symbols/cnt', async (req, res) => {
+      // TODO: Store industry into Redis
+      // TODO: Fetch from Redis
+      // TODO: or move to Node backend
     });
 
     this.app.get('/api/symbol_with_options', (req, res) => {
@@ -84,12 +99,18 @@ class Server {
     })
 
     this.app.get('/api/stats/:symbol/summary', (req, res) => {
+      // This is for dev purpose only and can be fetched from Worker instance directly
+      // TODO: Store dailyHigh & dailyLow into Redis
+      // TODO: Connect to Redis directly in Node backend Quotes endpoint
     });
 
     this.app.get('/api/stats/:symbol', (req, res) => {
+      // This is for dev purpose only and can be fetched from Worker instance directly
+      res.send('OK');
     });
 
     this.app.get('/api/stats/symbol/cnt', (req, res) => {
+      // TODO: fetch from Redis directly
     });
 
     this.app.get('/api/real-volume/:symbol/:timeframe', (req, res) => {
@@ -125,6 +146,10 @@ class Server {
     });
 
     this.app.post('/api/backup_discovery', async (req, res) => {
+      this.backupDiscoveryData();
+      res.send({
+        status: 'success'
+      })
     })
 
     this.app.post('/api/connect', async (req, res) => {
@@ -244,9 +269,87 @@ class Server {
   }
 
   async backupDiscoveryData() {
+    const folder = DISCOVERY_FOLDER || 'discovery';
+    const backupFolder = `${folder}-bak-${moment().tz('America/New_York').format('YYMMDD')}`;
+
+    try {
+      const listCommand = new ListObjectsV2Command({
+        Bucket: '52highandlows',
+        Prefix: folder + '/' + 'discovery'
+      })
+      const data = await s3.send(listCommand);
+      if (data.Contents.length === 0) {
+        return;
+      }
+
+      for (const item of data.Contents) {
+        const param = {
+          Bucket: '52highandlows',
+          CopySource: '52highandlows' + '/' + item.Key,
+          Key: item.Key.replace(folder, backupFolder)
+        }
+        const copyCommand = new CopyObjectCommand(param)
+        s3.send(copyCommand)
+          .then(() => {
+            console.log('Copied: ', param.Key);
+          })
+          .catch(copyErr => {
+            console.log(copyErr);
+          })
+      }
+    } catch (err) {
+      console.log(err);
+    }
   }
 
   async cleanDiscoveryFiles() {
+    const folder = DISCOVERY_FOLDER || 'discovery';
+
+    try {
+      const listCommand = new ListObjectsV2Command({
+        Bucket: '52highandlows',
+        Prefix: folder + '/' + 'discovery-2'
+      })
+      const data = await s3.send(listCommand);
+
+      const deleteList = [];
+      const regex = new RegExp(`^${folder}/discovery-(.+)[.]json$`);
+      for (const item of data.Contents) {
+        const m = regex.exec(item.Key);
+        if (!m) {
+          deleteList.push(item.Key);
+        } else {
+          const timestamp = moment.tz(m[1], 'America/New_York');
+          if (!timestamp.isValid()) {
+            deleteList.push(item.Key);
+          } else {
+            const diff = moment.duration(moment().diff(timestamp))
+            if (diff.asDays() > 31) {
+              deleteList.push(item.Key);
+            }
+          }
+        }
+      }
+
+      if (deleteList.length > 0) {
+        const deleteCommand = new DeleteObjectsCommand({
+          Bucket: '52highandlows',
+          Delete: {
+            Objects: [
+              ...deleteList.map(key => {
+                return {
+                  Key: key
+                }
+              })
+            ],
+            Quiet: false
+          }
+        })
+        await s3.send(deleteCommand);
+      }
+    } catch(err) {
+      console.log(err);
+    }
   }
 }
 
