@@ -63,6 +63,10 @@ class Server {
     DI_container.bind(DI_TOKENS.discoveryRedisClient).toConstant(discoveryRedisClient);
     discoveryRedisClient.init();
 
+    // Register SymbolAllocator
+    this.symbolAllocator = new SymbolAllocator();
+    DI_container.bind(DI_TOKENS.symbolAllocator).toConstant(this.symbolAllocator);
+
     // Register SecurityDatastore in container
     this.securityDatastore = new SecurityDatastore();
     DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
@@ -97,6 +101,9 @@ class Server {
     });
 
     this.app.get('/api/discovery', async (req, res) => {
+      const timeframe = req.query?.tf;
+      const data = await this.getDiscoveryData(timeframe);
+      res.send(data);
     });
 
     this.app.get('/api/sector/symbols/cnt', async (req, res) => {
@@ -179,8 +186,6 @@ class Server {
     })
 
 
-    this.symbolAllocator = new SymbolAllocator();
-
     if (process.env.NODE_ENV === 'production') {
       this.init();
     }
@@ -249,6 +254,7 @@ class Server {
   }
 
   async getDiscoveryData(timeframe = null) {
+    return this.discoveryRedisHandler.getDiscoveryData();
   }
 
   async loadDiscoveryBaseData() {

@@ -25,7 +25,7 @@ class RedisServiceClient {
   } = {}
   private subscribeHandlers: {
     [channel: string]: () => void
-  }
+  } = {}
 
   /**
    * ==========================================

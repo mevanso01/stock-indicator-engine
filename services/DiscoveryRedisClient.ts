@@ -77,7 +77,7 @@ class DiscoveryRedisClient {
         const symbolData = bufferBackup[symbol];
         for (const field in symbolData) {
           if (symbol && field && ['string', 'number'].includes(typeof symbolData[field])) {
-            multi.hSet(symbol, field, symbolData[field])
+            multi.hSet(`sym-${symbol}`, field, symbolData[field])
             // commandsCnt ++;
           }
         }
