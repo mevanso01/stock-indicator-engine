@@ -13,8 +13,18 @@ const RECONNECT_INTERVAL = 5000;
 
 class RedisServiceClient {
   connected:    boolean
+  hasSubscriber: boolean
+
   cluster!:     RedisClusterType
+  subscriber!:  RedisClusterType
   private reconnectTimerId!: NodeJS.Timeout | null;
+
+  callbacks: {
+    [channel: string]: Array<(payload) => void>
+  } = {}
+  subscribeHandlers: {
+    [channel: string]: () => void
+  }
 
   /**
    * ==========================================
@@ -47,8 +57,12 @@ class RedisServiceClient {
    * }
    */
 
-  constructor() {
+  constructor({
+    hasSubscriber = false
+  } = {}) {
     this.connected = false;
+    this.hasSubscriber = hasSubscriber;
+    this.subscribeHandlers[_CHANNEL_DISCOVERY_ZONE] = this.onMessageDiscoveryZone.bind(this);
   }
 
   async initClient() {
@@ -85,6 +99,29 @@ class RedisServiceClient {
         console.log('Redis Event Reconnecting')
       })
 
+      if (this.hasSubscriber) {
+        this.subscriber = this.cluster.duplicate();
+
+        this.subscriber.on('error', err => {
+          console.log('Redis Event Subscriber Error', err)
+          this.unsubscribeHandlers();
+          this.reconnect();
+        })
+        this.subscriber.on('end', () => {
+          console.log('Redis Event Subscriber End')
+          this.unsubscribeHandlers();
+          this.reconnect();
+        })
+        this.subscriber.on('connect', () => {
+          console.log('Redis Event Subscriber Connect')
+        })
+        this.subscriber.on('ready', async () => {
+          console.log('Redis Event Subscriber Ready')
+        })
+        this.subscriber.on('reconnecting', () => {
+          console.log('Redis Event Subscriber Reconnecting')
+        })
+      }
       await this.connect();
     } catch (e) {
       console.log('Redis Client Connection Error', e);
@@ -94,8 +131,21 @@ class RedisServiceClient {
   async connect () {
     try {
       console.log(this.constructor.name, 'Connecting');
+
       await this.cluster.connect();
+      if (this.hasSubscriber) {
+        await this.subscriber.connect();
+      }
+
       this.connected = true;
+
+      this.unsubscribeHandlers();
+      for (const channel in this.callbacks) {
+        const item = this.callbacks[channel];
+        if (Array.isArray(item) && item.length) {
+          this.subscriber.subscribe(channel, this.subscribeHandlers[channel]);
+        }
+      }
     } catch (e) {
       console.log('Redis Client Connection Error', e);
     }
@@ -109,6 +159,15 @@ class RedisServiceClient {
       this.reconnectTimerId = null;
       !this.connected && this.connect();
     }, RECONNECT_INTERVAL);
+  }
+
+  unsubscribeHandlers() {
+    for (const channel in this.callbacks) {
+      const item = this.callbacks[channel];
+      if (Array.isArray(item) && item.length) {
+        this.subscriber.unsubscribe(channel);
+      }
+    }
   }
 
   // async connect () {
@@ -157,6 +216,30 @@ class RedisServiceClient {
       await this.cluster.SET(halt.symbol, JSON.stringify(symbolData));
     } catch (e) {
       console.log(this.constructor.name, 'Error', e);
+    }
+  }
+
+  subscribeChannel(channel: string, callback: (payload: any) => void) {
+    let newlyAdded = false;
+    if (!this.callbacks[channel]) {
+      this.callbacks[channel] = [];
+      newlyAdded = true;
+    }
+    this.callbacks[channel].push(callback);
+
+    if (this.connected && newlyAdded) {
+      this.subscriber.subscribe(channel, this.subscribeHandlers[channel]);
+    }
+  }
+
+  onMessageDiscoveryZone(payload) {
+    try {
+      const parsed = JSON.parse(payload)
+      this.callbacks[_CHANNEL_DISCOVERY_ZONE].forEach((fn) => {
+        fn(parsed);
+      })
+    } catch (e) {
+      console.log(this.constructor.name, 'onMessageChatBan Error', e)
     }
   }
 }

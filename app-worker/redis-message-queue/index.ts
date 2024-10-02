@@ -19,6 +19,15 @@ class RedisMessageQueue {
       console.log(this.constructor.name, 'Error publishRealtimeDiscovery', e)
     }
   }
+
+  onSymbolAllocation(callback: () => void) {
+    this.redisServiceClient.subscribeChannel(_CHANNEL_DISCOVERY_ZONE, (payload) => {
+      const { cmd, content } = payload;
+      if (cmd === _CMD_WORKER_INIT) {
+        callback();
+      }
+    });
+  }
 }
 
 export default RedisMessageQueue;
