@@ -1,11 +1,12 @@
 import moment = require('moment-timezone');
 import _ = require('lodash');
 
-import { getGroupedDailyBars } from "../services/Api";
+import { getGroupedDailyBars } from "./Api";
+
+import config = require('../config/Config');
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
-import config = require('../config/Config');
 
 export default class SymbolAllocator {
   private assignInfo: {
@@ -13,6 +14,7 @@ export default class SymbolAllocator {
   }
   private myCategories: Array<string>;
   public isLoaded = false;
+  public isNewlyAllocated = false;
 
   constructor() {
     this.assignInfo = {};
@@ -31,32 +33,38 @@ export default class SymbolAllocator {
 
     // Load data from Redis
     const redisServiceClient = DI_container.get(DI_TOKENS.redisServiceClient);
-    const data = await redisServiceClient.getSymbolAllocationInfo();
+    if (redisServiceClient.connected) {
+      try {
+        const data = JSON.parse(await redisServiceClient.cluster.GET('_sym_alloc'));
 
-    // Validate data
-    if (data) {
-      // Validate date
-      const today = moment().tz('America/New_York').format('YYYY-MM-DD');
-      if (data.date === today) {
-        // Validate info
-        if (data.info && Object.keys(data.info).length === 26) {
-          let infoValid = true;
-          for (const key in data.info) {
-            if (key < 'A' || key > 'Z') {
-              infoValid = false;
-              break;
+        // Validate data
+        if (data) {
+          // Validate date
+          const today = moment().tz('America/New_York').format('YYYY-MM-DD');
+          if (data.date === today) {
+            // Validate info
+            if (data.info && Object.keys(data.info).length === 26) {
+              let infoValid = true;
+              for (const key in data.info) {
+                if (key < 'A' || key > 'Z') {
+                  infoValid = false;
+                  break;
+                }
+                const workerId = parseInt(data.info[key]);
+                if (isNaN(workerId) || workerId < 0 || workerId >= numWorkers) {
+                  infoValid = false;
+                  break;
+                }
+              }
+              if (infoValid) {
+                this.assignInfo = data.info;
+                loaded = true;
+              }
             }
-            const workerId = parseInt(data.info[key]);
-            if (isNaN(workerId) || workerId < 0 || workerId >= numWorkers) {
-              infoValid = false;
-              break;
-            }
-          }
-          if (infoValid) {
-            this.assignInfo = data.info;
-            loaded = true;
           }
         }
+      } catch (e) {
+        console.log(this.constructor.name, 'loadFromRedis Error:', e);
       }
     }
 
@@ -73,13 +81,20 @@ export default class SymbolAllocator {
       info: this.assignInfo
     }
     const redisServiceClient = DI_container.get(DI_TOKENS.redisServiceClient);
-    redisServiceClient.persistSymbolAllocationInfo(data);
+    if (redisServiceClient.connected) {
+      try {
+        await redisServiceClient.cluster.SET('_sym_alloc', JSON.stringify(data));
+      } catch (e) {
+        console.log(this.constructor.name, 'persistToRedis Error:', e);
+      }
+    }
   }
 
   async allocate() {
     const loadedFromRedis = await this.loadFromRedis();
     if (loadedFromRedis) {
       console.log(this.constructor.name, 'Info loaded from Redis');
+      this.isNewlyAllocated = false;
       return;
     }
 
@@ -137,6 +152,7 @@ export default class SymbolAllocator {
     }
 
     this.isLoaded = true;
+    this.isNewlyAllocated = true;
 
     // Persist to Redis
     await this.persistToRedis();

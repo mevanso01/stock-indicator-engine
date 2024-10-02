@@ -20,7 +20,6 @@ import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
 
 import config = require('../config/Config');
-import SymbolAllocator from '../app-server/SymbolAllocator';
 
 import Trade = require('../types/Trade');
 import Aggregate = require('../types/Aggregate');
@@ -30,9 +29,11 @@ import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
 
 import NewsFilterClient from './NewsFilterClient';
+import DiscoveryRedisUpdater from './DiscoveryRedisUpdater';
+import RedisMessageQueue from './redis-message-queue';
 import RedisServiceClient from '../services/RedisServiceClient';
 import marketWatcher from '../services/MarketWatcher';
-import DiscoveryRedisUpdater from './DiscoveryRedisUpdater';
+import SymbolAllocator from '../services/SymbolAllocator';
 
 import SignificanceFilter = require('../datastream/SignificanceFilter');
 import TrendingRecorder = require('../datastream/TrendingRecorder');
@@ -85,9 +86,8 @@ class Server {
 
   polygonStatus = null;
   resetDate: Date;
-  streamBackup: Array<any> = [];
-  streamBkResetDate: Date;
 
+  redisMessageQueue: RedisMessageQueue;
   eventReceiver: EventReceiver;
 
 
@@ -97,6 +97,11 @@ class Server {
 
     this.app = app;
 
+    // Register RedisServiceClient in container
+    const redisServiceClient = new RedisServiceClient();
+    DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
+    redisServiceClient.initClient();
+
     // Register SymbolAllocator
     this.symbolAllocator = new SymbolAllocator();
     DI_container.bind(DI_TOKENS.symbolAllocator).toConstant(this.symbolAllocator);
@@ -104,11 +109,6 @@ class Server {
     // Register rtStream in container
     this.rtStream = new Stream.Transform({ objectMode: true });
     DI_container.bind(DI_TOKENS.rtStream).toConstant(this.rtStream);
-
-    // Register RedisServiceClient in container
-    const redisServiceClient = new RedisServiceClient();
-    DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
-    redisServiceClient.initClient();
 
     // Register DiscoveryRedisUpdater in container
     const discoveryRedisUpdater = new DiscoveryRedisUpdater();
@@ -122,6 +122,9 @@ class Server {
 
     this.newsFilterClient = new NewsFilterClient(this.securityDatastore);
     this.newsFilterClient.connect();
+
+    // Init Redis Message Queue
+    this.redisMessageQueue = new RedisMessageQueue();
 
     this.siccodeMap = new SiccodeMap();
 
@@ -209,21 +212,6 @@ class Server {
 
     this.app.get('/api/symbol_with_options', (req, res) => {
       res.send(this.securityDatastore.getSymbolsWithOptions());
-    })
-
-    this.app.get('/api/stream_bk', (req, res) => {
-      res.send({
-        data: this.streamBackup || [],
-        reset_date: this.streamBkResetDate ? this.streamBkResetDate.toUTCString() : 'null'
-      });
-    })
-
-    this.app.delete('/api/stream_bk', (req, res) => {
-      this.streamBkResetDate = new Date()
-      this.streamBackup = [];
-      res.send({
-        success: true
-      })
     })
 
     this.app.get('/api/stats/:symbol/summary', (req, res) => {
@@ -453,7 +441,7 @@ class Server {
     rtUpdateCompressor.on('readable', () => {
       let updates;
       while ((updates = rtUpdateCompressor.read()) != null) {
-        redisServiceClient.publishRealtimeDiscovery(updates);
+        this.redisMessageQueue.publishRealtimeDiscovery(updates);
       }
     })
 

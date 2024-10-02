@@ -1,6 +1,6 @@
 ﻿import Stream = require("stream");
 import Security = require("../types/Security");
-import SymbolAllocator from "../app-server/SymbolAllocator";
+import SymbolAllocator from "../services/SymbolAllocator";
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 

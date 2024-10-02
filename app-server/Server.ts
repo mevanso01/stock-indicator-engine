@@ -4,10 +4,13 @@ import path = require('path');
 import { ChildProcess, fork } from 'child_process';
 import socketio = require('socket.io');
 
+import SecurityDatastore = require('../app-worker/SecurityDatastore');
+
 import config = require('../config/Config');
 
-import SymbolAllocator from './SymbolAllocator';
+import SymbolAllocator from '../services/SymbolAllocator';
 import { PolygonEvent } from './PolygonProcessor';
+import RedisMessageQueue from './redis-message-queue';
 import KafkaStreamer from './event-streamer/KafkaStreamer';
 
 import RedisServiceClient from '../services/RedisServiceClient';
@@ -18,12 +21,14 @@ import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class Server {
   app: any;
-
   resetDate: Date;
+
+  securityDatastore: SecurityDatastore;
 
   polygonClient: ChildProcess = null;
   polygonStatus = null;
 
+  redisMessageQueue: RedisMessageQueue;
   symbolAllocator: SymbolAllocator = null;
   eventStreamer: EventStreamer = null;
 
@@ -38,8 +43,16 @@ class Server {
     DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
     redisServiceClient.initClient();
 
+    // Register SecurityDatastore in container
+    this.securityDatastore = new SecurityDatastore();
+    DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
+    this.securityDatastore.loadDefaultSymbols(config);
+
     // Init Event streamer
     this.eventStreamer = new KafkaStreamer();
+
+    // Init Redis Message Queue
+    this.redisMessageQueue = new RedisMessageQueue();
 
     this.app.get('/status', async (req, res) => {
       const polygon_status = await marketWatcher.checkMarket()
@@ -57,6 +70,7 @@ class Server {
     })
 
     this.app.get('/api/stats', (req, res) => {
+      res.send('OK');
     });
 
     this.app.get('/api/discovery', async (req, res) => {
@@ -66,6 +80,7 @@ class Server {
     });
 
     this.app.get('/api/symbol_with_options', (req, res) => {
+      res.send(this.securityDatastore.getSymbolsWithOptions());
     })
 
     this.app.get('/api/stats/:symbol/summary', (req, res) => {
@@ -151,6 +166,9 @@ class Server {
     this.eventStreamer.prepareChannels(numWorkers);
 
     await this.symbolAllocator.allocate();
+    if (this.symbolAllocator.isNewlyAllocated) {
+      this.redisMessageQueue.publishWorkerInit();
+    }
 
     this.initPolygon();
 

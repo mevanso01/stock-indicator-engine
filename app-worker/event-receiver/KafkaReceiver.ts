@@ -1,6 +1,6 @@
 import { EventEmitter } from "stream";
 import { EventListener } from ".";
-import SymbolAllocator from "../../app-server/SymbolAllocator";
+import SymbolAllocator from "../../services/SymbolAllocator";
 import KafkaClient from '../../services/KafkaClient';
 
 import config = require('../../config/Config');

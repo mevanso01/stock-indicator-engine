@@ -4,7 +4,7 @@ import Stream = require('stream');
 import RedisServiceClient from '../services/RedisServiceClient';
 import DiscoveryRedisUpdater from '../app-worker/DiscoveryRedisUpdater'; 
 import SecurityDatastore = require('../app-worker/SecurityDatastore');
-import SymbolAllocator from '../app-server/SymbolAllocator';
+import SymbolAllocator from '../services/SymbolAllocator';
 
 export const TOKENS = {
   datastore: token<SecurityDatastore>('datastore'),

@@ -8,9 +8,9 @@ import {
 } from '@aws-sdk/client-s3';
 
 import marketWatcher from '../services/MarketWatcher';
+import SymbolAllocator from "../services/SymbolAllocator";
 import SecuritySet = require('./SecuritySet');
 import Security = require("../types/Security");
-import SymbolAllocator from "../app-server/SymbolAllocator";
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 

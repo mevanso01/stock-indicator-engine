@@ -1,5 +1,5 @@
 import Stream = require("stream");
-import SymbolAllocator from "../app-server/SymbolAllocator";
+import SymbolAllocator from "../services/SymbolAllocator";
 import SecurityDatastore = require("../app-worker/SecurityDatastore");
 import SymbolFetcher = require("../app-worker/SymbolFetcher");
 import YearHighLowFetcher = require('./YearHighLowFetcher');

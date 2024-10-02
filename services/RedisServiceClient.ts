@@ -4,13 +4,17 @@ import config = require('../config/Config');
 
 import AlpacaHalt = require('../types/AlpacaHalt');
 
-const _CHANNEL_REALTIME_DISCOVERY = 'CHANNEL_REALTIME_DISCOVERY';
+export const _CHANNEL_DISCOVERY_ZONE = 'CHANNEL_DISCOVERY_ZONE';
+export const _CMD_WORKER_INIT = 'CMD_WORKER_INIT';
+
+export const _CHANNEL_REALTIME_DISCOVERY = 'CHANNEL_REALTIME_DISCOVERY';
+
 const RECONNECT_INTERVAL = 5000;
 
 class RedisServiceClient {
   connected:    boolean
   cluster!:     RedisClusterType
-  reconnectTimerId!: NodeJS.Timeout | null;
+  private reconnectTimerId!: NodeJS.Timeout | null;
 
   /**
    * ==========================================
@@ -153,30 +157,6 @@ class RedisServiceClient {
       await this.cluster.SET(halt.symbol, JSON.stringify(symbolData));
     } catch (e) {
       console.log(this.constructor.name, 'Error', e);
-    }
-  }
-
-  async getSymbolAllocationInfo() {
-    try {
-      return JSON.parse(await this.cluster.GET('_sym_alloc'));
-    } catch (e) {
-      return null;
-    }
-  }
-
-  async persistSymbolAllocationInfo(data) {
-    try {
-      await this.cluster.SET('_sym_alloc', JSON.stringify(data));
-    } catch (e) {
-      console.log(this.constructor.name, 'persistSymbolAllocationInfo Error:', e);
-    }
-  }
-
-  async publishRealtimeDiscovery(payload: any) {
-    try {
-      await this.cluster.publish(_CHANNEL_REALTIME_DISCOVERY, JSON.stringify(payload));
-    } catch (e) {
-      console.log(this.constructor.name, 'Error publishRealtimeDiscovery', e)
     }
   }
 }
