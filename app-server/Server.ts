@@ -112,7 +112,6 @@ class Server {
     });
 
     this.app.get('/api/sector/symbols/cnt', async (req, res) => {
-      // TODO: Store industry into Redis
       // TODO: Fetch from Redis
       // TODO: or move to Node backend
     });
@@ -123,7 +122,6 @@ class Server {
 
     this.app.get('/api/stats/:symbol/summary', (req, res) => {
       // This is for dev purpose only and can be fetched from Worker instance directly
-      // TODO: Store dailyHigh & dailyLow into Redis
       // TODO: Connect to Redis directly in Node backend Quotes endpoint
     });
 

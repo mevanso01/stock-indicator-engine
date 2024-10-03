@@ -31,7 +31,7 @@ class Security {
   private _sector: string;
   sic_code: string;
   sic_desc: string;
-  industry: string;
+  private _industry: string;
   private _marketCap: number;
   private _float: number;
   private _shortRatio: number;
@@ -50,8 +50,8 @@ class Security {
   private _priceDist: TFObject<Array<number>>;
   yearHigh: number = null;
   yearLow: number = null;
-  dailyHigh: number = null;
-  dailyLow: number = null;
+  private _dailyHigh: number = null;
+  private _dailyLow: number = null;
   private _latestHigh: Trade = null;
   private _latestLow: Trade = null;
   private _highCount: number;
@@ -111,6 +111,14 @@ class Security {
       this._sector = value;
       this.updateRedisStore('e', value);
     }
+  }
+
+  get industry(): string {
+    return this._industry;
+  }
+  set industry(value: string) {
+    this._industry = value;
+    this.updateRedisStore('i', value);
   }
 
   get float(): number {
@@ -207,6 +215,22 @@ class Security {
       this._priceDist[timeframe] = value;
       this.updateRedisStore('p', this.getPriceDistList());
     }
+  }
+
+  get dailyHigh(): number {
+    return this._dailyHigh;
+  }
+  set dailyHigh(value: number) {
+    this._dailyHigh = value;
+    this.updateRedisStore('dh', value);
+  }
+
+  get dailyLow(): number {
+    return this._dailyLow;
+  }
+  set dailyLow(value: number) {
+    this._dailyLow = value;
+    this.updateRedisStore('dl', value);
   }
 
   get highCount(): number {
