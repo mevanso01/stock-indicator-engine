@@ -1109,6 +1109,9 @@ class Security {
           this.updateTradeCount(tf);
         }
       }
+
+      // Persist trade count extra data
+      this.updateTradeCountExtraData();
     } catch (e) {
       console.log(this.constructor.name, 'onReceiveTradeUnfiltered Error:', e);
     }
@@ -1868,6 +1871,11 @@ class Security {
     return res;
   }
 
+  updateTradeCountExtraData() {
+    const data = this.getTradeCountExtraData();
+    this.updateRedisStore('tch', data);
+  }
+
   getTradeCountExtraData(timeframe = null): TFObject<Array<SecurityTradeCountStatus>> | Array<SecurityTradeCountStatus> {
     const res: TFObject<Array<SecurityTradeCountStatus>> = {
       '1m': [],
@@ -2048,6 +2056,7 @@ class Security {
     this.updateMoneyFlow();
     this.updateMoneyFlowExtraData();
     this.updateTradeCount();
+    this.updateTradeCountExtraData();
   }
 }
 
