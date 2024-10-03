@@ -132,8 +132,12 @@ class Server {
       res.send('OK');
     });
 
-    this.app.get('/api/stats/symbol/cnt', (req, res) => {
-      // TODO: fetch from Redis directly
+    this.app.get('/api/stats/symbol/cnt', async (req, res) => {
+      // console.info('GET stats symbol count:', req.params.symbol)
+      const totalCount = await this.discoveryRedisHandler.getTotalSymbolCount();
+      res.send({
+        total: totalCount
+      });
     });
 
     this.app.get('/api/real-volume/:symbol/:timeframe', async (req, res) => {

@@ -95,6 +95,25 @@ class DiscoveryRedisHandler {
 
     return result;
   }
+
+  async getTotalSymbolCount(): Promise<number> {
+    if (!this.discoveryRedisClient.connected) {
+      return null;
+    }
+
+    let result: number;
+    try {
+      const data = await this.discoveryRedisClient.client.keys('sym-*');
+
+      if (Array.isArray(data)) {
+        result = data.length;
+      }
+    } catch (e) {
+      console.log(this.constructor.name, 'getTotalSymbolCount Error:', e);
+    }
+
+    return result;
+  }
 }
 
 export default DiscoveryRedisHandler;
