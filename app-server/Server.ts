@@ -136,13 +136,46 @@ class Server {
       // TODO: fetch from Redis directly
     });
 
-    this.app.get('/api/real-volume/:symbol/:timeframe', (req, res) => {
+    this.app.get('/api/real-volume/:symbol/:timeframe', async (req, res) => {
+      const { symbol, timeframe } = req.params;
+      console.info('GET symbol real volume:', symbol)
+      const response = {
+        success: false
+      }
+      try {
+        const data = await this.discoveryRedisHandler.getExtraData(symbol, timeframe, 'realvolume');
+        response.success = true;
+        response['data'] = data;
+      } catch (e) {}
+      res.send(response);
     });
 
-    this.app.get('/api/money-flow/:symbol/:timeframe', (req, res) => {
+    this.app.get('/api/money-flow/:symbol/:timeframe', async (req, res) => {
+      const { symbol, timeframe } = req.params;
+      console.info('GET symbol money flow:', symbol)
+      const response = {
+        success: false
+      }
+      try {
+        const data = await this.discoveryRedisHandler.getExtraData(symbol, timeframe, 'moneyflow');
+        response.success = true;
+        response['data'] = data;
+      } catch (e) {}
+      res.send(response);
     });
 
-    this.app.get('/api/trade-count/:symbol/:timeframe', (req, res) => {
+    this.app.get('/api/trade-count/:symbol/:timeframe', async (req, res) => {
+      const { symbol, timeframe } = req.params;
+      console.info('GET symbol trade count:', symbol)
+      const response = {
+        success: false
+      }
+      try {
+        const data = await this.discoveryRedisHandler.getExtraData(symbol, timeframe, 'tradecount');
+        response.success = true;
+        response['data'] = data;
+      } catch (e) {}
+      res.send(response);
     });
 
     this.app.post('/api/filtered-alert', async (req, res) => {

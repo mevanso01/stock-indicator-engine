@@ -39,7 +39,7 @@ class DiscoveryRedisHandler {
       const data = await multi.exec();
       for (const item of data) {
         const parsedItem = {};
-        for (const field of discoveryFields) {
+        for (const field of DISCOVERY_FIELDS) {
           let value = null;
           try {
             value = JSON.parse(item[field]);
@@ -54,11 +54,52 @@ class DiscoveryRedisHandler {
 
     return result;
   }
+
+  // Only for money flow, real volume and trade count
+  async getExtraData(symbol: string, timeframe: string, type: 'moneyflow' | 'realvolume' | 'tradecount') {
+    if (!type) {
+      return [];
+    }
+    if (!this.discoveryRedisClient.connected) {
+      return [];
+    }
+
+    let redisField;
+    if (type === 'moneyflow') {
+      redisField = 'mfh';
+    } else if (type === 'realvolume') {
+      redisField = 'rvh';
+    } else if (type === 'tradecount') {
+      redisField = 'tch';
+    }
+
+    let result = [];
+    try {
+      const data = await this.discoveryRedisClient.client.hGet(`sym-${symbol}`, redisField);
+
+      const value = JSON.parse(data);
+
+      if (Array.isArray(value)) {
+        if (timeframe) {
+          const timeframeIndex = TIMEFRAMES_IN_ORDER.indexOf(timeframe);
+          if (timeframeIndex > -1) {
+            result = value[timeframeIndex];
+          }
+        } else {
+          result = value;
+        }
+      }
+    } catch (e) {
+      console.log(this.constructor.name, 'getExtraData Error:', symbol, timeframe, type, e);
+    }
+
+    return result;
+  }
 }
 
 export default DiscoveryRedisHandler;
 
-const discoveryFields = [
+const DISCOVERY_FIELDS = [
   "s",
   "c",
   "l",
@@ -106,3 +147,5 @@ const discoveryFields = [
   "ud",
   "tc"
 ]
+
+const TIMEFRAMES_IN_ORDER = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m']
