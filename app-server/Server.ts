@@ -225,6 +225,8 @@ class Server {
     })
 
     this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
+      // TODO: load base data, and keep receiving monthly data hc, lc data from worker instances
+      // and serve them here
     })
 
 
