@@ -1214,6 +1214,8 @@ class Security {
         }
         this.updateMoneyFlow(tf);
       }
+
+      this.updateMoneyFlowExtraData();
     } catch (e) {
       console.log(this.constructor.name, 'onReceiveAgg error:', e);
     }
@@ -1667,6 +1669,13 @@ class Security {
     return res;
   }
 
+  updateMoneyFlowExtraData() {
+    const moneyFlowData = this.getMoneyFlowExtraData();
+    const realVolumeData = this.getMoneyFlowExtraData(null, true);
+    this.updateRedisStore('mfh', moneyFlowData);
+    this.updateRedisStore('rvh', realVolumeData);
+  }
+
   getMoneyFlowExtraData(timeframe = null, realVol = false) {
     const res = {};
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
@@ -2037,6 +2046,7 @@ class Security {
     this.updatePriceDist();
     this.updateMomentum();
     this.updateMoneyFlow();
+    this.updateMoneyFlowExtraData();
     this.updateTradeCount();
   }
 }
