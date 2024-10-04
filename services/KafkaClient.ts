@@ -1,9 +1,17 @@
 import { Consumer, Kafka, Producer } from 'kafkajs';
+import { generateAuthToken } from 'aws-msk-iam-sasl-signer-js';
 
 import config = require('../config/Config');
 
 const connectRetryInterval = 5000;
 
+async function oauthBearerTokenProvider(region) {
+  // Uses AWS Default Credentials Provider Chain to fetch credentials
+  const authTokenResponse = await generateAuthToken({ region });
+  return {
+      value: authTokenResponse.token
+  }
+}
 
 class KafkaClient {
   private kafka: Kafka;
@@ -17,7 +25,12 @@ class KafkaClient {
     const brokers = brokersStr.split(',');
     this.kafka = new Kafka({
       clientId: 'discovery-master',
-      brokers
+      brokers,
+      ssl: true,
+      sasl: {
+        mechanism: 'oauthbearer',
+        oauthBearerProvider: () => oauthBearerTokenProvider('us-east-1')
+      }
     });
   }
 
