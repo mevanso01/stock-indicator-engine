@@ -15,7 +15,7 @@ import SecurityDatastore = require('../app-worker/SecurityDatastore');
 
 import config = require('../config/Config');
 
-import { PolygonEvent } from './PolygonProcessor';
+import { PolygonCommand, PolygonEvent } from './PolygonProcessor';
 import DiscoveryRedisHandler from './DiscoveryRedisHandler';
 import RedisMessageQueue from './redis-message-queue';
 import KafkaStreamer from './event-streamer/KafkaStreamer';
@@ -189,22 +189,32 @@ class Server {
 
     // TEST API to check agg saving
     this.app.post('/api/test_agg', (req, res) => {
+      // TODO:
+      res.send('OK')
     });
 
     // TEST API to check trade saving
     this.app.post('/api/test_trade', (req, res) => {
+      // TODO:
+      res.send('OK')
     });
 
     // TEST API to check Halt
     this.app.post('/api/test_halt', (req, res) => {
+      // TODO:
+      res.send('OK')
     });
 
     // TEST API to check LULD
     this.app.post('/api/test_luld', (req, res) => {
+      // TODO:
+      res.send('OK')
     });
 
     // TEST API to send Test alert
     this.app.post('/api/test_alert', (req, res) => {
+      // TODO:
+      res.send('OK')
     });
 
     this.app.post('/api/backup_discovery', async (req, res) => {
@@ -215,12 +225,30 @@ class Server {
     })
 
     this.app.post('/api/connect', async (req, res) => {
+      const command: PolygonCommand = {
+        t: 'Connect'
+      }
+      this.polygonClient && this.polygonClient.send(command);
+      res.send({
+        status: 'success'
+      })
     })
 
     this.app.post('/api/reset', async (req, res) => {
+      this.dailyReset()
+      res.send({
+        success: true
+      })
     })
 
     this.app.post('/api/daily_reset', async (req, res) => {
+      const date = new Date()
+      if (date.getDay() < 6 && date.getDay() > 0) { // do not reset on saturday and sunday
+        this.dailyReset()
+      }
+      res.send({
+        success: true
+      })
     })
 
     this.app.post('/api/discovery/update/backup-all', async (req, res) => {
@@ -233,6 +261,7 @@ class Server {
     this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
       // TODO: load base data, and keep receiving monthly data hc, lc data from worker instances
       // and serve them here
+      res.send('OK')
     })
 
 
@@ -244,6 +273,16 @@ class Server {
   async dailyReset() {
     this.resetDate = new Date()
     try {
+      this.symbolAllocator.reset();
+      this.securityDatastore.reset();
+      this.securityDatastore.fetch52wkData();
+
+      await this.symbolAllocator.allocate();
+      if (this.symbolAllocator.isNewlyAllocated) {
+        await this.discoveryRedisHandler.resetStore();
+        await this.redisMessageQueue.publishWorkerInit();
+      }
+
       // this.cleanDiscoveryFiles();
     } catch (e) {
       console.info('Daily Reset Failed', e)
