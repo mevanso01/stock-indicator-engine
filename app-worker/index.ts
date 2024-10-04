@@ -65,7 +65,8 @@ function initWorker() {
 
   async function main() {
     app.get("/", (req, res) => {
-      res.sendFile(path.join(__dirname, "./index.html"));
+      res.send('OK');
+      // res.sendFile(path.join(__dirname, "../index.html"));
     });
 
     httpServer.listen(config.get("port"), () => {

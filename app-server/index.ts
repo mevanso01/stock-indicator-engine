@@ -72,7 +72,8 @@ function initServer() {
 
   async function main() {
     app.get("/", (req, res) => {
-      res.sendFile(path.join(__dirname, "./index.html"));
+      res.send('OK');
+      // res.sendFile(path.join(__dirname, "../index.html"));
     });
 
     io.on("connection", socket => {
