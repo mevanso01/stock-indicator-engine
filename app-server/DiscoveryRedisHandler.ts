@@ -1,4 +1,3 @@
-import { RedisClientType } from "@redis/client";
 import DiscoveryRedisClient from "../services/DiscoveryRedisClient";
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
@@ -113,6 +112,40 @@ class DiscoveryRedisHandler {
     }
 
     return result;
+  }
+
+  async getSymbolCountPerIndustry() {
+    if (!this.discoveryRedisClient.connected) {
+      return {};
+    }
+
+    const industries = {};
+    try {
+      const client = this.discoveryRedisClient.client;
+      const symbols = await client.keys('sym-*');
+
+      const multi = client.multi();
+      for (const symbol of symbols) {
+        multi.hGet(symbol, 'i');
+      }
+
+      const data = await multi.exec();
+
+      for (const item of data) {
+        let parsedItem = null;
+        try {
+          parsedItem = JSON.parse(item as string);
+        } catch (e) {}
+        if (!industries[parsedItem]) {
+          industries[parsedItem] = 0;
+        }
+        industries[parsedItem] ++;
+      }
+    } catch (e) {
+      console.log(this.constructor.name, 'getSymbolCountPerIndustry Error:', e);
+    }
+
+    return industries;
   }
 }
 

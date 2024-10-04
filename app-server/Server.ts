@@ -112,17 +112,19 @@ class Server {
     });
 
     this.app.get('/api/sector/symbols/cnt', async (req, res) => {
-      // TODO: Fetch from Redis
       // TODO: or move to Node backend
+      const industries = await this.discoveryRedisHandler.getSymbolCountPerIndustry();
+      res.send(industries);
     });
 
     this.app.get('/api/symbol_with_options', (req, res) => {
       res.send(this.securityDatastore.getSymbolsWithOptions());
-    })
+    });
 
     this.app.get('/api/stats/:symbol/summary', (req, res) => {
       // This is for dev purpose only and can be fetched from Worker instance directly
       // TODO: Connect to Redis directly in Node backend Quotes endpoint
+      res.send('OK');
     });
 
     this.app.get('/api/stats/:symbol', (req, res) => {
@@ -181,6 +183,8 @@ class Server {
     });
 
     this.app.post('/api/filtered-alert', async (req, res) => {
+      // TODO:
+      res.send('OK')
     })
 
     // TEST API to check agg saving
