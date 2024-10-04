@@ -140,11 +140,13 @@ class RedisServiceClient {
 
       this.connected = true;
 
-      this.unsubscribeHandlers();
-      for (const channel in this.callbacks) {
-        const item = this.callbacks[channel];
-        if (Array.isArray(item) && item.length) {
-          this.subscriber.subscribe(channel, this.subscribeHandlers[channel]);
+      if (this.hasSubscriber) {
+        this.unsubscribeHandlers();
+        for (const channel in this.callbacks) {
+          const item = this.callbacks[channel];
+          if (Array.isArray(item) && item.length) {
+            this.subscriber.subscribe(channel, this.subscribeHandlers[channel]);
+          }
         }
       }
     } catch (e) {

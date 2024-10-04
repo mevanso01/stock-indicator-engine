@@ -98,7 +98,7 @@ class Server {
     this.app = app;
 
     // Register RedisServiceClient in container
-    const redisServiceClient = new RedisServiceClient();
+    const redisServiceClient = new RedisServiceClient({ hasSubscriber: true });
     DI_container.bind(DI_TOKENS.redisServiceClient).toConstant(redisServiceClient);
     redisServiceClient.initClient();
 
