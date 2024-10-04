@@ -80,58 +80,58 @@ class RedisServiceClient {
       })
 
       this.cluster.on('error', err => {
-        console.log('Redis Event Error', err)
+        console.log(this.constructor.name, 'Redis Event Error', err)
         this.connected = false
         this.reconnect();
       })
       this.cluster.on('end', () => {
-        console.log('Redis Event End')
+        console.log(this.constructor.name, 'Redis Event End')
         this.connected = false
         this.reconnect();
       })
       this.cluster.on('connect', () => {
-        console.log('Redis Event Connect')
+        console.log(this.constructor.name, 'Redis Event Connect')
       })
       this.cluster.on('ready', () => {
-        console.log('Redis Event Ready')
+        console.log(this.constructor.name, 'Redis Event Ready')
         this.connected = true
       })
       this.cluster.on('reconnecting', () => {
-        console.log('Redis Event Reconnecting')
+        console.log(this.constructor.name, 'Redis Event Reconnecting')
       })
 
       if (this.hasSubscriber) {
         this.subscriber = this.cluster.duplicate();
 
         this.subscriber.on('error', err => {
-          console.log('Redis Event Subscriber Error', err)
+          console.log(this.constructor.name, 'Redis Event Subscriber Error', err)
           this.unsubscribeHandlers();
           this.reconnect();
         })
         this.subscriber.on('end', () => {
-          console.log('Redis Event Subscriber End')
+          console.log(this.constructor.name, 'Redis Event Subscriber End')
           this.unsubscribeHandlers();
           this.reconnect();
         })
         this.subscriber.on('connect', () => {
-          console.log('Redis Event Subscriber Connect')
+          console.log(this.constructor.name, 'Redis Event Subscriber Connect')
         })
         this.subscriber.on('ready', async () => {
-          console.log('Redis Event Subscriber Ready')
+          console.log(this.constructor.name, 'Redis Event Subscriber Ready')
         })
         this.subscriber.on('reconnecting', () => {
-          console.log('Redis Event Subscriber Reconnecting')
+          console.log(this.constructor.name, 'Redis Event Subscriber Reconnecting')
         })
       }
       await this.connect();
     } catch (e) {
-      console.log('Redis Client Connection Error', e);
+      console.log(this.constructor.name, 'Redis Client Connection Error', e);
     }
   }
 
   async connect () {
     try {
-      console.log(this.constructor.name, 'Connecting');
+      console.log(this.constructor.name, 'Connecting...');
 
       await this.cluster.connect();
       if (this.hasSubscriber) {
@@ -139,6 +139,7 @@ class RedisServiceClient {
       }
 
       this.connected = true;
+      console.log(this.constructor.name, 'Redis Connected!');
 
       if (this.hasSubscriber) {
         this.unsubscribeHandlers();

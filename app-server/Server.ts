@@ -266,7 +266,9 @@ class Server {
 
 
     if (process.env.NODE_ENV === 'production') {
-      this.init();
+      setTimeout(() => {
+        this.init();
+      }, 10 * 1000);
     }
   }
 

@@ -66,6 +66,8 @@ export default class SymbolAllocator {
       } catch (e) {
         console.log(this.constructor.name, 'loadFromRedis Error:', e);
       }
+    } else {
+      console.log(this.constructor.name, 'loadFromRedis Error:', 'failed due to Redis connection not ready.');
     }
 
     this.isLoaded = loaded;
@@ -84,9 +86,12 @@ export default class SymbolAllocator {
     if (redisServiceClient.connected) {
       try {
         await redisServiceClient.cluster.SET('_sym_alloc', JSON.stringify(data));
+        console.log(this.constructor.name, 'Symbol allocation info persisted in Redis.');
       } catch (e) {
         console.log(this.constructor.name, 'persistToRedis Error:', e);
       }
+    } else {
+      console.log(this.constructor.name, 'persistToRedis Error:', 'failed due to Redis connection not ready.');
     }
   }
 

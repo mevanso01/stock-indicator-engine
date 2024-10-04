@@ -472,11 +472,13 @@ class Server {
     this.haltLULDStream.pipe(new HaltLULDParser());
 
     if (process.env.NODE_ENV === 'production') {
-      this.init();
-
-      this.redisMessageQueue.onSymbolAllocation(() => {
+      setTimeout(() => {
         this.init();
-      })
+  
+        this.redisMessageQueue.onSymbolAllocation(() => {
+          this.init();
+        })
+      }, 10 * 1000);
     }
   }
 
