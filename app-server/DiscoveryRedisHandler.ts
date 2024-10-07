@@ -78,15 +78,10 @@ class DiscoveryRedisHandler {
 
       const value = JSON.parse(data);
 
-      if (Array.isArray(value)) {
-        if (timeframe) {
-          const timeframeIndex = TIMEFRAMES_IN_ORDER.indexOf(timeframe);
-          if (timeframeIndex > -1) {
-            result = value[timeframeIndex];
-          }
-        } else {
-          result = value;
-        }
+      if (value?.[timeframe]) {
+        result = value[timeframe];
+      } else {
+        result = value;
       }
     } catch (e) {
       console.log(this.constructor.name, 'getExtraData Error:', symbol, timeframe, type, e);

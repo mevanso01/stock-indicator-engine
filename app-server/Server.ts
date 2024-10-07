@@ -31,7 +31,6 @@ import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 const s3          = new S3({ region: 'us-east-1' });
 
-const TEST_SYMBOLS        = process.env.TEST_SYMBOLS;
 const DISCOVERY_FOLDER    = process.env.DISCOVERY_FOLDER;
 
 
