@@ -1,6 +1,12 @@
+import moment = require("moment-timezone");
+
 import DiscoveryRedisClient from "../services/DiscoveryRedisClient";
+import marketWatcher from "../services/MarketWatcher";
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
+const TEST_SYMBOLS = process.env.TEST_SYMBOLS;
+
 
 class DiscoveryRedisHandler {
   private discoveryRedisClient: DiscoveryRedisClient;
@@ -25,6 +31,7 @@ class DiscoveryRedisHandler {
       return [];
     }
 
+    const test_symbols = (TEST_SYMBOLS || 'TEST').split(',')
     const result = [];
     try {
       const client = this.discoveryRedisClient.client;
@@ -36,6 +43,7 @@ class DiscoveryRedisHandler {
       }
 
       const data = await multi.exec();
+
       for (const item of data) {
         const parsedItem = {};
         for (const field of DISCOVERY_FIELDS) {
@@ -45,7 +53,38 @@ class DiscoveryRedisHandler {
           } catch (e) {}
           parsedItem[field] = value;
         }
-        result.push(parsedItem);
+
+        const symbol = parsedItem['s'] || "";
+        const avgVolume = parsedItem['av'] || 0;
+        let list_date = null;
+        let hasTradeToday = false;
+        try {
+          list_date = JSON.parse(item['ld']);
+        } catch (e) {}
+        try {
+          hasTradeToday = JSON.parse(item['ht']);
+        } catch (e) {}
+
+        let should_include = false
+        if (test_symbols.indexOf(symbol) < 0 &&
+          !symbol.includes("=") &&
+          !symbol.includes("+") &&
+          !symbol.includes("-")) {
+          if (!marketWatcher.marketOpen) { // Only return symbols with the valid avgVolume
+            should_include = true
+          } else if (avgVolume > 0 || hasTradeToday) {
+            should_include = true;
+          } else {
+            if (list_date) {
+              if (moment(new Date()).subtract(1, 'month').isBefore(moment.utc(list_date))) {
+                should_include = true;
+              }
+            }
+          }
+        }
+        if (should_include) {
+          result.push(parsedItem);
+        }
       }
     } catch (e) {
       console.log(this.constructor.name, 'getDiscoveryData Error:', e);

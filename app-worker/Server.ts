@@ -223,7 +223,6 @@ class Server {
       const obj = {
         ...security
       };
-      obj['hasTradeToday'] = security.hasTradeToday();
       delete obj['lastHistory'];
       delete obj['volAggHistory'];
       delete obj['volAggStatus'];
@@ -695,7 +694,7 @@ class Server {
         !s.symbol.includes("-")) {
         if (!marketWatcher.marketOpen) { // Only return symbols with the valid avgVolume
           should_include = true
-        } else if (s.avgVolume > 0 || s.hasTradeToday()) {
+        } else if (s.avgVolume > 0 || s.hasTradeToday) {
           should_include = true;
         } else {
           if (s.list_date) {

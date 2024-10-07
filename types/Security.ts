@@ -32,13 +32,13 @@ class Security {
   sic_code: string;
   sic_desc: string;
   private _industry: string;
+  private _list_date: string;
   private _marketCap: number;
   private _float: number;
   private _shortRatio: number;
   ipoYear: number;
   exchange: string;
   indices: Array<string>;
-  list_date: string;
   private _lastTrendingAt: Date;
   private _isTrending: boolean;
   private _lastNewsAt: string;
@@ -103,6 +103,8 @@ class Security {
   tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;            // status data for trade count calculation
   tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;    // Last 10 data points for every timeframe except 1min and 5 min, in desc order. There's no time gap in this array. This doesn't include current tradeCountStatus value.
 
+  private _hasTradeToday: boolean;
+
   get sector(): string {
     return this._sector;
   }
@@ -119,6 +121,14 @@ class Security {
   set industry(value: string) {
     this._industry = value;
     this.updateRedisStore('i', value);
+  }
+
+  get list_date(): string {
+    return this._list_date;
+  }
+  set list_date(value: string) {
+    this._list_date = value;
+    this.updateRedisStore('ld', value);
   }
 
   get float(): number {
@@ -570,6 +580,16 @@ class Security {
     }
   }
 
+  get hasTradeToday(): boolean {
+    return this._hasTradeToday;
+  }
+  set hasTradeToday(value: boolean) {
+    if (value !== this._hasTradeToday) {
+      this._hasTradeToday = value;
+      this.updateRedisStore('ht', value);
+    }
+  }
+
   constructor(
     symbol: string,
     name = "",
@@ -844,6 +864,7 @@ class Security {
     this.luld = null;
     this.lastHaltAt = null;
     this.lastTradePrice = lastTradePrice;
+    this.hasTradeToday = false;
 
     if (this.exchange == "nasdaq") {
       this.indices.push(this.exchange);
@@ -1073,6 +1094,8 @@ class Security {
 
   onReceiveTrade(trade: TradePrice) {
     const now = trade.timestamp;
+
+    this.hasTradeToday = true;
 
     // Persist trade in lastHistory
     try {
@@ -2067,10 +2090,6 @@ class Security {
     } catch (e) {
       console.log(this.constructor.name, 'updateIsTrending error:', e);
     }
-  }
-
-  hasTradeToday() {
-    return Array.isArray(this.lastHistory) && this.lastHistory.length > 0;
   }
 
   performScheduledUpdate() {
