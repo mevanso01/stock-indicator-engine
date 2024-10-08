@@ -1356,6 +1356,8 @@ class Security {
               const splitRatio = this.getSplitRatioForRange(splitRatioFrom, splitRatioTo);
               priceDist = (this.lastTradePrice / splitRatio - priorLastPrice) / priorLastPrice * 100;
               dollarDist = this.lastTradePrice / splitRatio - priorLastPrice;
+              priceDist = isNaN(priceDist) ? 0 : parseFloat(priceDist.toFixed(2));
+              dollarDist = isNaN(dollarDist) ? 0 : parseFloat(dollarDist.toFixed(2));
             }
           }
           this.priceDistTF(tf, [priceDist, dollarDist]);
@@ -1373,8 +1375,8 @@ class Security {
                 break;
               }
             }
-            let priceDist = (this.lastTradePrice - priorLastPrice) / priorLastPrice * 100;
-            let dollarDist = this.lastTradePrice - priorLastPrice;
+            priceDist = (this.lastTradePrice - priorLastPrice) / priorLastPrice * 100;
+            dollarDist = this.lastTradePrice - priorLastPrice;
             priceDist = isNaN(priceDist) ? 0 : parseFloat(priceDist.toFixed(2));
             dollarDist = isNaN(dollarDist) ? 0 : parseFloat(dollarDist.toFixed(2));
           }
