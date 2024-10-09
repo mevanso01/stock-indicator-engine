@@ -110,8 +110,8 @@ class Server {
       res.send(data);
     });
 
+    // TODO: to be removed
     this.app.get('/api/sector/symbols/cnt', async (req, res) => {
-      // TODO: or move to Node backend
       const industries = await this.discoveryRedisHandler.getSymbolCountPerIndustry();
       res.send(industries);
     });
@@ -139,6 +139,7 @@ class Server {
       });
     });
 
+    // TODO: to be removed
     this.app.get('/api/real-volume/:symbol/:timeframe', async (req, res) => {
       const { symbol, timeframe } = req.params;
       console.info('GET symbol real volume:', symbol)
@@ -153,6 +154,7 @@ class Server {
       res.send(response);
     });
 
+    // TODO: to be removed
     this.app.get('/api/money-flow/:symbol/:timeframe', async (req, res) => {
       const { symbol, timeframe } = req.params;
       console.info('GET symbol money flow:', symbol)
@@ -167,6 +169,7 @@ class Server {
       res.send(response);
     });
 
+    // TODO: to be removed
     this.app.get('/api/trade-count/:symbol/:timeframe', async (req, res) => {
       const { symbol, timeframe } = req.params;
       console.info('GET symbol trade count:', symbol)
@@ -180,11 +183,6 @@ class Server {
       } catch (e) {}
       res.send(response);
     });
-
-    this.app.post('/api/filtered-alert', async (req, res) => {
-      // TODO:
-      res.send('OK')
-    })
 
     // TEST API to check agg saving
     this.app.post('/api/test_agg', (req, res) => {
