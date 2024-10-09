@@ -120,17 +120,6 @@ class Server {
       res.send(this.securityDatastore.getSymbolsWithOptions());
     });
 
-    this.app.get('/api/stats/:symbol/summary', (req, res) => {
-      // This is for dev purpose only and can be fetched from Worker instance directly
-      // TODO: Connect to Redis directly in Node backend Quotes endpoint
-      res.send('OK');
-    });
-
-    this.app.get('/api/stats/:symbol', (req, res) => {
-      // This is for dev purpose only and can be fetched from Worker instance directly
-      res.send('OK');
-    });
-
     this.app.get('/api/stats/symbol/cnt', async (req, res) => {
       // console.info('GET stats symbol count:', req.params.symbol)
       const totalCount = await this.discoveryRedisHandler.getTotalSymbolCount();

@@ -143,11 +143,22 @@ class Server {
       });
     })
 
-    this.app.get('/stats/:symbol', (req, res) => {
-      console.info('GET symbol stats:', req.params.symbol)
-      res.send(
-        `<textarea style='width:100%;height:100%; font-size: 1.2em; resize: none;' disabled>${JSON.stringify(this.securityDatastore.getSecurity(req.params.symbol), null, 2)}</textarea>`
-      );
+    this.app.get('/api/discovery', async (req, res) => {
+      const timeframe = req.query?.tf;
+      const data = await this.getDiscoveryData(timeframe);
+      res.send(data);
+    });
+
+    // TODO: to be removed
+    this.app.get('/api/sector/symbols/cnt', async (req, res) => {
+      const industries = {};
+      this.securityDatastore.forEach(s => {
+        if (!industries[s.industry]) {
+          industries[s.industry] = 0;
+        }
+        industries[s.industry] ++;
+      });
+      res.send(industries);
     });
 
     this.app.get('/stats', (req, res) => {
@@ -193,26 +204,10 @@ class Server {
       res.send(securities)
     });
 
-    this.app.get('/api/discovery', async (req, res) => {
-      const timeframe = req.query?.tf;
-      const data = await this.getDiscoveryData(timeframe);
-      res.send(data);
+    this.app.get('/api/stats/:symbol', (req, res) => {
+      // console.info('GET stats symbol:', req.params.symbol)
+      res.send(this.securityDatastore.getSecurity(req.params.symbol))
     });
-
-    this.app.get('/api/sector/symbols/cnt', async (req, res) => {
-      const industries = {};
-      this.securityDatastore.forEach(s => {
-        if (!industries[s.industry]) {
-          industries[s.industry] = 0;
-        }
-        industries[s.industry] ++;
-      });
-      res.send(industries);
-    });
-
-    this.app.get('/api/symbol_with_options', (req, res) => {
-      res.send(this.securityDatastore.getSymbolsWithOptions());
-    })
 
     this.app.get('/api/stats/:symbol/summary', (req, res) => {
       // console.info('GET symbol stats summary:', req.params.symbol)
@@ -232,11 +227,6 @@ class Server {
       delete obj['vw1WHistory'];
       delete obj['aggHistory'];
       res.send(obj)
-    });
-
-    this.app.get('/api/stats/:symbol', (req, res) => {
-      // console.info('GET stats symbol:', req.params.symbol)
-      res.send(this.securityDatastore.getSecurity(req.params.symbol))
     });
 
     this.app.get('/api/stats/symbol/cnt', (req, res) => {
@@ -374,12 +364,6 @@ class Server {
       }
     })
 
-    this.app.post('/api/backup_discovery', async (req, res) => {
-      res.send({
-        status: 'success'
-      })
-    })
-
     this.app.post('/api/last/all', async (req, res) => {
       this.closePriceFetcher.fetchAll()
       res.send('Last Prices Synced!')
@@ -402,18 +386,6 @@ class Server {
       if (date.getDay() < 6 && date.getDay() > 0) { // do not reset on saturday and sunday
         this.dailyReset()
       }
-      res.send({
-        success: true
-      })
-    })
-
-    this.app.post('/api/discovery/update/backup-all', async (req, res) => {
-      res.send({
-        success: true
-      })
-    })
-
-    this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
       res.send({
         success: true
       })
