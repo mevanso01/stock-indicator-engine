@@ -98,7 +98,7 @@ class Security {
   volAvgData: {
     [minute: number]: TFObject<number>
   } = null;                                                           // Last 30 days volume average data for each minute of the day for each timeframe window
-  splitHistory: Array<any> = null;        // Last 30 day stock split history
+  private _splitHistory: Array<any> = null;        // Last 30 day stock split history
 
   tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;            // status data for trade count calculation
   tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;    // Last 10 data points for every timeframe except 1min and 5 min, in desc order. There's no time gap in this array. This doesn't include current tradeCountStatus value.
@@ -587,6 +587,16 @@ class Security {
     if (value !== this._hasTradeToday) {
       this._hasTradeToday = value;
       this.updateRedisStore('ht', value);
+    }
+  }
+
+  get splitHistory(): Array<any> {
+    return this._splitHistory;
+  }
+  set splitHistory(value: Array<any>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._splitHistory)) {
+      this._splitHistory = value;
+      this.updateRedisStore('sh', value);
     }
   }
 
