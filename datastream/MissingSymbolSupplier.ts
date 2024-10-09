@@ -1,23 +1,28 @@
 import Stream = require("stream");
-import SecurityDatastore = require("../app/SecurityDatastore");
-import SymbolFetcher = require("../app/SymbolFetcher");
-import YearHighLowFetcher = require('../app/YearHighLowFetcher');
-import ClosePriceFetcher = require("../app/ClosePriceFetcher");
+import SymbolAllocator from "../services/SymbolAllocator";
+import SecurityDatastore = require("../app-worker/SecurityDatastore");
+import SymbolFetcher = require("../app-worker/SymbolFetcher");
+import YearHighLowFetcher = require('./YearHighLowFetcher');
+import ClosePriceFetcher = require("./ClosePriceFetcher");
 import Security = require("../types/Security");
 import Trade = require("../types/Trade");
 import TradePrice = require("../types/TradePrice");
 import Aggregate = require("../types/Aggregate");
 
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
+
 class MissingSymbolSupplier extends Stream.Transform {
   securityDatastore: SecurityDatastore;
+  symbolAllocator: SymbolAllocator;
   symbolFetcher: SymbolFetcher;
   yearHighLowFetcher: YearHighLowFetcher;
   closePriceFetcher: ClosePriceFetcher;
 
-  constructor(securityDatastore: SecurityDatastore, symbolFetcher: SymbolFetcher, yearHighLowFetcher: YearHighLowFetcher, closePriceFetcher: ClosePriceFetcher) {
+  constructor(symbolFetcher: SymbolFetcher, yearHighLowFetcher: YearHighLowFetcher, closePriceFetcher: ClosePriceFetcher) {
     super({objectMode: true});
 
-    this.securityDatastore = securityDatastore;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
+    this.symbolAllocator = DI_container.get(DI_TOKENS.symbolAllocator);
     this.symbolFetcher = symbolFetcher;
     this.yearHighLowFetcher = yearHighLowFetcher;
     this.closePriceFetcher = closePriceFetcher;
@@ -51,6 +56,9 @@ class MissingSymbolSupplier extends Stream.Transform {
   }
 
   async process(symbol: string) {
+    if (!this.symbolAllocator.isMySymbol(symbol)) {
+      return;
+    }
     let security: Security = this.securityDatastore.getSecurity(symbol);
     if (!security) {
       // console.log(

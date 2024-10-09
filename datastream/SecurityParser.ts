@@ -1,21 +1,24 @@
 ﻿import Stream = require("stream");
 import Security = require("../types/Security");
+import SymbolAllocator from "../services/SymbolAllocator";
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class SecurityParser extends Stream.Transform {
   _exchange;
   _fields = null;
 
+  symbolAllocator: SymbolAllocator;
+
   constructor(exchange) {
     super({ objectMode: true });
 
     this._exchange = exchange;
+    this.symbolAllocator = DI_container.get(DI_TOKENS.symbolAllocator);
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
   _transform(chunk, encoding, done: Function) {
-    let ipoYear;
-    let security;
-
     if (!(chunk instanceof Array)) {
       this.emit(
         "error",
@@ -35,23 +38,24 @@ class SecurityParser extends Stream.Transform {
       return;
     }
 
-    // eslint-disable-next-line prefer-const
-    ipoYear =
-      chunk[this._fields["ipoYear"]] == "n/a"
-        ? -1
-        : parseInt(chunk[this._fields["ipoYear"]]);
+    const symbol = chunk[this._fields["symbol"]];
 
-    // eslint-disable-next-line prefer-const
-    security = new Security(
-      chunk[this._fields["symbol"]],
-      chunk[this._fields["name"]],
-      chunk[this._fields["sector"]],
-      chunk[this._fields["industry"]],
-      ipoYear,
-      this._exchange
-    );
+    if (this.symbolAllocator.isMySymbol(symbol)) {
+      const ipoYear =
+        chunk[this._fields["ipoYear"]] == "n/a"
+          ? -1
+          : parseInt(chunk[this._fields["ipoYear"]]);
+      const security = new Security(
+        symbol,
+        chunk[this._fields["name"]],
+        chunk[this._fields["sector"]],
+        chunk[this._fields["industry"]],
+        ipoYear,
+        this._exchange
+      );
 
-    this.push(security);
+      this.push(security);
+    }
 
     done();
   }

@@ -1,5 +1,5 @@
-import { getPreviousClose } from './Api'
-import SecurityDatastore = require('./SecurityDatastore');
+import { getPreviousClose } from '../services/Api'
+import SecurityDatastore = require('../app-worker/SecurityDatastore');
 import Security = require('../types/Security');
 
 class ClosePriceFetcher {

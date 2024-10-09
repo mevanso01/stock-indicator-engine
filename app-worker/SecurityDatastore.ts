@@ -7,9 +7,12 @@ import {
   GetObjectCommand
 } from '@aws-sdk/client-s3';
 
-import marketWatcher from './MarketWatcher';
+import marketWatcher from '../services/MarketWatcher';
+import SymbolAllocator from "../services/SymbolAllocator";
 import SecuritySet = require('./SecuritySet');
 import Security = require("../types/Security");
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 const s3 = new S3({ region: 'us-east-1' });
 
@@ -23,8 +26,11 @@ class SecurityDatastore {
   _monthlyBaseKey = '';
   _weeklyBaseKey = '';
 
+  symbolAllocator: SymbolAllocator;
+
   constructor() {
     this._resetDate = new Date();
+    this.symbolAllocator = DI_container.get(DI_TOKENS.symbolAllocator);
     this.fetch52wkData();
   }
 
@@ -127,7 +133,9 @@ class SecurityDatastore {
   }
 
   setSecurity(security: Security) {
-    this._symbolsToSecurities.set(security.symbol, security);
+    if (this.symbolAllocator.isMySymbol(security.symbol)) {
+      this._symbolsToSecurities.set(security.symbol, security);
+    }
   }
 
   insertSecurityIfNotPresent(security: Security) {
@@ -144,12 +152,15 @@ class SecurityDatastore {
 
   loadDefaultSymbols(config) {
     config.get("defaultSymbols").forEach(symbol => {
-      this._symbolsToSecurities.add(new Security(symbol), symbol);
+      if (this.symbolAllocator.isMySymbol(symbol)) {
+        this._symbolsToSecurities.add(new Security(symbol), symbol);
+      }
     });
 
     const symbolsWithNames: any = config.get("defaultSymbolsWithNames");
 
     Object.keys(symbolsWithNames)
+      .filter(symbol => this.symbolAllocator.isMySymbol(symbol))
       .map(symbol => {
         return new Security(symbol, symbolsWithNames[symbol]);
       })

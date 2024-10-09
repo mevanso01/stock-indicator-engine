@@ -1,16 +1,17 @@
 import Stream = require('stream');
 import TradePrice = require('../types/TradePrice');
 
-import SecurityDatastore = require('../app/SecurityDatastore');
-import Security = require('../types/Security');
+import SecurityDatastore = require('../app-worker/SecurityDatastore');
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class TradePriceFilter extends Stream.Transform {
   securityDatastore: SecurityDatastore;
   lastSaved = 0
 
-  constructor(securityDatastore: SecurityDatastore) {
+  constructor() {
     super({ objectMode: true });
-    this.securityDatastore = securityDatastore;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
@@ -36,7 +37,8 @@ class TradePriceFilter extends Stream.Transform {
       let security = this.securityDatastore.getSecurity(trade.symbol);
       if (!security) {
         console.log('PriceFilter unable to find security for symbol: ' + trade.symbol);
-        security = new Security(trade.symbol); 
+        done();
+        return;
       }
       if (!security.priorDayLast) {
         security.priorDayLast = trade.price

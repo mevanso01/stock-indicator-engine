@@ -6,9 +6,11 @@ import LineSplitter = require("../datastream/LineSplitter");
 import QuotedCsvParser = require("../datastream/QuotedCsvParser");
 import SecurityParser = require("../datastream/SecurityParser");
 import Security = require("../types/Security");
-import { getSnapshotTickers, getSymbolDetail, getSymbolDetailNew } from './Api';
+import { getSnapshotTickers, getSymbolDetail, getSymbolDetailNew } from '../services/Api';
 import SiccodeMap = require("./SiccodeMap");
 import createHttpAgent from '../utils/HttpAgent';
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 const POLYGON_API_KEY = process.env.POLYGON_API_KEY;
 
@@ -104,12 +106,15 @@ class SymbolFetcher {
           agent
         });
         const data = await response.json();
+        const symbolAllocator = DI_container.get(DI_TOKENS.symbolAllocator);
         if (data && Array.isArray(data.results)) {
           for (const item of data.results) {
-            let security = this._securityDatastore.getSecurity(item.ticker)
-            if (!security) {
-              security = new Security(item.ticker, item.name)
-              this._securityDatastore.setSecurity(security)
+            if (symbolAllocator.isMySymbol(item.ticker)) {
+              let security = this._securityDatastore.getSecurity(item.ticker)
+              if (!security) {
+                security = new Security(item.ticker, item.name)
+                this._securityDatastore.setSecurity(security)
+              }
             }
           }
         }
@@ -130,24 +135,29 @@ class SymbolFetcher {
     const tickers = await getSnapshotTickers()
     if (Array.isArray(tickers)) {
       console.info('fetchAggregates - ', tickers.length)
+
+      const symbolAllocator = DI_container.get(DI_TOKENS.symbolAllocator);
+
       tickers.forEach((t) => {
-        let security = this._securityDatastore.getSecurity(t.ticker)
-        if (!security) {
-          security = new Security(t.ticker)
-        }
-        if (t.lastTrade) {
-          security.lastTradePrice = t.lastTrade.p
-        }
+        if (symbolAllocator.isMySymbol(t.ticker)) {
+          let security = this._securityDatastore.getSecurity(t.ticker)
+          if (!security) {
+            security = new Security(t.ticker)
+          }
+          if (t.lastTrade) {
+            security.lastTradePrice = t.lastTrade.p
+          }
 
-        if (t.day) {
-          security.VWAPTF("1d", t.day.vw)
-        }
+          if (t.day) {
+            security.VWAPTF("1d", t.day.vw)
+          }
 
-        if (security.lastTradePrice > 0 && security.VWAP["1d"] > 0) {
-          security.VWAP_DISTTF("1d", (security.lastTradePrice - security.VWAP["1d"]) / security.VWAP["1d"] * 100);
-        }
+          if (security.lastTradePrice > 0 && security.VWAP["1d"] > 0) {
+            security.VWAP_DISTTF("1d", (security.lastTradePrice - security.VWAP["1d"]) / security.VWAP["1d"] * 100);
+          }
 
-        this._securityDatastore.setSecurity(security)
+          this._securityDatastore.setSecurity(security)
+        }
       })
     }
     
@@ -240,10 +250,7 @@ class SymbolFetcher {
   async fetchDetailsOne(symbol: string) {
     return getSymbolDetailNew(symbol).then(data_new => {
       let security: Security = this._securityDatastore.getSecurity(symbol)
-      if (!security) {
-        security = new Security(symbol);
-      }
-      if (data_new && data_new['status'] === 'OK' && data_new['results']) {
+      if (security && data_new && data_new['status'] === 'OK' && data_new['results']) {
         let result = data_new['results'];
         if (Array.isArray(data_new['results'])) {
           result = data_new['results'][0];

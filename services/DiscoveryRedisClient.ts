@@ -34,28 +34,28 @@ class DiscoveryRedisClient {
       })
 
       this.client.on('error', err => {
-        console.log('Redis Event Error', err)
+        console.log(this.constructor.name, 'Redis Event Error', err)
         this.connected = false
       })
       this.client.on('end', () => {
-        console.log('Redis Event End')
+        console.log(this.constructor.name, 'Redis Event End')
         this.connected = false
       })
       this.client.on('connect', () => {
-        console.log('Redis Event Connect')
+        console.log(this.constructor.name, 'Redis Event Connect')
       })
       this.client.on('ready', () => {
-        console.log('Redis Event Ready')
+        console.log(this.constructor.name, 'Redis Event Ready')
         this.connected = true
       })
       this.client.on('reconnecting', () => {
-        console.log('Redis Event Reconnecting')
+        console.log(this.constructor.name, 'Redis Event Reconnecting')
       })
 
       console.log(this.constructor.name, 'Connecting', host, port);
       this.client.connect();
     } catch (e) {
-      console.log('Redis Client Connection Failure', e)
+      console.log(this.constructor.name, 'Redis Client Connection Failure', e)
     }
   }
 
@@ -77,7 +77,7 @@ class DiscoveryRedisClient {
         const symbolData = bufferBackup[symbol];
         for (const field in symbolData) {
           if (symbol && field && ['string', 'number'].includes(typeof symbolData[field])) {
-            multi.hSet(symbol, field, symbolData[field])
+            multi.hSet(`sym-${symbol}`, field, symbolData[field])
             // commandsCnt ++;
           }
         }

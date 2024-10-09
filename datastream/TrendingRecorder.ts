@@ -1,17 +1,18 @@
 ﻿import Stream = require("stream");
 
-import SecurityDatastore = require("../app/SecurityDatastore");
-import Security = require("../types/Security");
+import SecurityDatastore = require("../app-worker/SecurityDatastore");
 import Trade = require("../types/Trade");
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class TrendingRecorder extends Stream.Transform {
   securityDatastore: SecurityDatastore;
   config: any;
 
-  constructor(securityDatastore: SecurityDatastore, config: any) {
+  constructor(config: any) {
     super({ objectMode: true });
 
-    this.securityDatastore = securityDatastore;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
     this.config = config;
   }
 
@@ -20,19 +21,17 @@ class TrendingRecorder extends Stream.Transform {
     const trade: Trade = chunk;
     let security =  this.securityDatastore.getSecurity(trade.symbol);
 
-    if (!security) {
-      security = new Security(trade.symbol);
+    if (security) {
+      if (
+        security.lastTrendingAt != null &&
+        Date.now() - security.lastTrendingAt.valueOf() <
+          this.config.get("trendingStatusCacheTime")
+      ) {
+        trade.isTrending = true;
+      }
+  
+      this.push(trade);
     }
-
-    if (
-      security.lastTrendingAt != null &&
-      Date.now() - security.lastTrendingAt.valueOf() <
-        this.config.get("trendingStatusCacheTime")
-    ) {
-      trade.isTrending = true;
-    }
-
-    this.push(trade);
 
     done();
   }

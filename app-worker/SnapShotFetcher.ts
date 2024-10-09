@@ -2,7 +2,7 @@ import { ChildProcess, fork } from 'child_process';
 import path = require('path')
 
 import SecurityDatastore = require("./SecurityDatastore");
-import marketWatcher from './MarketWatcher';
+import marketWatcher from '../services/MarketWatcher';
 import { SFCommand } from '../types/SnapshotFetcherMsg';
 import { SnapshotDataProcessResult } from '../types/SnapshotFetchSubscriber';
 

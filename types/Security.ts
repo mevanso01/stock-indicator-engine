@@ -1,7 +1,7 @@
 ﻿import moment = require('moment-timezone');
 import Stream = require('stream');
 
-import DiscoveryRedisUpdater from '../app/DiscoveryRedisUpdater';
+import DiscoveryRedisUpdater from '../app-worker/DiscoveryRedisUpdater';
 
 import Trade = require("./Trade");
 import Aggregate = require("./Aggregate");
@@ -18,7 +18,7 @@ import config = require('../config/Config');
 
 import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe } from '../utils/Helper';
 
-import { getSnapshotBars, getStockSplit } from '../app/Api'
+import { getSnapshotBars, getStockSplit } from '../services/Api'
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
@@ -31,14 +31,14 @@ class Security {
   private _sector: string;
   sic_code: string;
   sic_desc: string;
-  industry: string;
+  private _industry: string;
+  private _list_date: string;
   private _marketCap: number;
   private _float: number;
   private _shortRatio: number;
   ipoYear: number;
   exchange: string;
   indices: Array<string>;
-  list_date: string;
   private _lastTrendingAt: Date;
   private _isTrending: boolean;
   private _lastNewsAt: string;
@@ -50,8 +50,8 @@ class Security {
   private _priceDist: TFObject<Array<number>>;
   yearHigh: number = null;
   yearLow: number = null;
-  dailyHigh: number = null;
-  dailyLow: number = null;
+  private _dailyHigh: number = null;
+  private _dailyLow: number = null;
   private _latestHigh: Trade = null;
   private _latestLow: Trade = null;
   private _highCount: number;
@@ -98,10 +98,12 @@ class Security {
   volAvgData: {
     [minute: number]: TFObject<number>
   } = null;                                                           // Last 30 days volume average data for each minute of the day for each timeframe window
-  splitHistory: Array<any> = null;        // Last 30 day stock split history
+  private _splitHistory: Array<any> = null;        // Last 30 day stock split history
 
   tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;            // status data for trade count calculation
   tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;    // Last 10 data points for every timeframe except 1min and 5 min, in desc order. There's no time gap in this array. This doesn't include current tradeCountStatus value.
+
+  private _hasTradeToday: boolean;
 
   get sector(): string {
     return this._sector;
@@ -111,6 +113,22 @@ class Security {
       this._sector = value;
       this.updateRedisStore('e', value);
     }
+  }
+
+  get industry(): string {
+    return this._industry;
+  }
+  set industry(value: string) {
+    this._industry = value;
+    this.updateRedisStore('i', value);
+  }
+
+  get list_date(): string {
+    return this._list_date;
+  }
+  set list_date(value: string) {
+    this._list_date = value;
+    this.updateRedisStore('ld', value);
   }
 
   get float(): number {
@@ -207,6 +225,22 @@ class Security {
       this._priceDist[timeframe] = value;
       this.updateRedisStore('p', this.getPriceDistList());
     }
+  }
+
+  get dailyHigh(): number {
+    return this._dailyHigh;
+  }
+  set dailyHigh(value: number) {
+    this._dailyHigh = value;
+    this.updateRedisStore('dh', value);
+  }
+
+  get dailyLow(): number {
+    return this._dailyLow;
+  }
+  set dailyLow(value: number) {
+    this._dailyLow = value;
+    this.updateRedisStore('dl', value);
   }
 
   get highCount(): number {
@@ -546,6 +580,26 @@ class Security {
     }
   }
 
+  get hasTradeToday(): boolean {
+    return this._hasTradeToday;
+  }
+  set hasTradeToday(value: boolean) {
+    if (value !== this._hasTradeToday) {
+      this._hasTradeToday = value;
+      this.updateRedisStore('ht', value);
+    }
+  }
+
+  get splitHistory(): Array<any> {
+    return this._splitHistory;
+  }
+  set splitHistory(value: Array<any>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._splitHistory)) {
+      this._splitHistory = value;
+      this.updateRedisStore('sh', value);
+    }
+  }
+
   constructor(
     symbol: string,
     name = "",
@@ -820,6 +874,7 @@ class Security {
     this.luld = null;
     this.lastHaltAt = null;
     this.lastTradePrice = lastTradePrice;
+    this.hasTradeToday = false;
 
     if (this.exchange == "nasdaq") {
       this.indices.push(this.exchange);
@@ -1050,6 +1105,8 @@ class Security {
   onReceiveTrade(trade: TradePrice) {
     const now = trade.timestamp;
 
+    this.hasTradeToday = true;
+
     // Persist trade in lastHistory
     try {
       let shouldeOverride = false;
@@ -1109,6 +1166,9 @@ class Security {
           this.updateTradeCount(tf);
         }
       }
+
+      // Persist trade count extra data
+      this.updateTradeCountExtraData();
     } catch (e) {
       console.log(this.constructor.name, 'onReceiveTradeUnfiltered Error:', e);
     }
@@ -1214,6 +1274,8 @@ class Security {
         }
         this.updateMoneyFlow(tf);
       }
+
+      this.updateMoneyFlowExtraData();
     } catch (e) {
       console.log(this.constructor.name, 'onReceiveAgg error:', e);
     }
@@ -1304,6 +1366,8 @@ class Security {
               const splitRatio = this.getSplitRatioForRange(splitRatioFrom, splitRatioTo);
               priceDist = (this.lastTradePrice / splitRatio - priorLastPrice) / priorLastPrice * 100;
               dollarDist = this.lastTradePrice / splitRatio - priorLastPrice;
+              priceDist = isNaN(priceDist) ? 0 : parseFloat(priceDist.toFixed(2));
+              dollarDist = isNaN(dollarDist) ? 0 : parseFloat(dollarDist.toFixed(2));
             }
           }
           this.priceDistTF(tf, [priceDist, dollarDist]);
@@ -1321,8 +1385,8 @@ class Security {
                 break;
               }
             }
-            let priceDist = (this.lastTradePrice - priorLastPrice) / priorLastPrice * 100;
-            let dollarDist = this.lastTradePrice - priorLastPrice;
+            priceDist = (this.lastTradePrice - priorLastPrice) / priorLastPrice * 100;
+            dollarDist = this.lastTradePrice - priorLastPrice;
             priceDist = isNaN(priceDist) ? 0 : parseFloat(priceDist.toFixed(2));
             dollarDist = isNaN(dollarDist) ? 0 : parseFloat(dollarDist.toFixed(2));
           }
@@ -1667,6 +1731,13 @@ class Security {
     return res;
   }
 
+  updateMoneyFlowExtraData() {
+    const moneyFlowData = this.getMoneyFlowExtraData();
+    const realVolumeData = this.getMoneyFlowExtraData(null, true);
+    this.updateRedisStore('mfh', moneyFlowData);
+    this.updateRedisStore('rvh', realVolumeData);
+  }
+
   getMoneyFlowExtraData(timeframe = null, realVol = false) {
     const res = {};
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
@@ -1859,6 +1930,11 @@ class Security {
     return res;
   }
 
+  updateTradeCountExtraData() {
+    const data = this.getTradeCountExtraData();
+    this.updateRedisStore('tch', data);
+  }
+
   getTradeCountExtraData(timeframe = null): TFObject<Array<SecurityTradeCountStatus>> | Array<SecurityTradeCountStatus> {
     const res: TFObject<Array<SecurityTradeCountStatus>> = {
       '1m': [],
@@ -2028,16 +2104,14 @@ class Security {
     }
   }
 
-  hasTradeToday() {
-    return Array.isArray(this.lastHistory) && this.lastHistory.length > 0;
-  }
-
   performScheduledUpdate() {
     this.updateIsTrending();
     this.updatePriceDist();
     this.updateMomentum();
     this.updateMoneyFlow();
+    this.updateMoneyFlowExtraData();
     this.updateTradeCount();
+    this.updateTradeCountExtraData();
   }
 }
 
