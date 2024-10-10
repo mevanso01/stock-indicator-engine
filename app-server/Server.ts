@@ -74,7 +74,6 @@ class Server {
     // Register SecurityDatastore in container
     this.securityDatastore = new SecurityDatastore();
     DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
-    this.securityDatastore.loadDefaultSymbols(config);
 
     // Init Event streamer
     this.eventStreamer = new KafkaStreamer();

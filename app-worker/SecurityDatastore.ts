@@ -138,14 +138,6 @@ class SecurityDatastore {
     }
   }
 
-  insertSecurityIfNotPresent(security: Security) {
-    if (this._symbolsToSecurities.has(security.symbol)) {
-      return;
-    } else {
-      this.setSecurity(security);
-    }
-  }
-
   forEach(callback: (security: Security) => void) {
     this._symbolsToSecurities.forEach(callback);
   }

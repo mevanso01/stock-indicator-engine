@@ -1,5 +1,4 @@
 ﻿import Stream = require("stream");
-import Security = require("../types/Security");
 import SymbolAllocator from "../services/SymbolAllocator";
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
@@ -45,14 +44,14 @@ class SecurityParser extends Stream.Transform {
         chunk[this._fields["ipoYear"]] == "n/a"
           ? -1
           : parseInt(chunk[this._fields["ipoYear"]]);
-      const security = new Security(
+      const security = {
         symbol,
-        chunk[this._fields["name"]],
-        chunk[this._fields["sector"]],
-        chunk[this._fields["industry"]],
+        name: chunk[this._fields["name"]],
+        sector: chunk[this._fields["sector"]],
+        industry: chunk[this._fields["industry"]],
         ipoYear,
-        this._exchange
-      );
+        exchange: this._exchange
+      };
 
       this.push(security);
     }

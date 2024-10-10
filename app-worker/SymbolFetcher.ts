@@ -1,10 +1,6 @@
 ﻿import SecurityDatastore = require("./SecurityDatastore");
-import request = require("request");
 import fetch from 'node-fetch';
 
-import LineSplitter = require("../datastream/LineSplitter");
-import QuotedCsvParser = require("../datastream/QuotedCsvParser");
-import SecurityParser = require("../datastream/SecurityParser");
 import Security = require("../types/Security");
 import { getSnapshotTickers, getSymbolDetail, getSymbolDetailNew } from '../services/Api';
 import SiccodeMap = require("./SiccodeMap");
@@ -26,76 +22,6 @@ class SymbolFetcher {
     this._securityDatastore = securityDatastore;
     this._siccodeMap = siccodeMap;
     this.splitFetchfrequency = config.get("splitFetchFrequency")
-  }
-
-  fetch(exchange: string, done?: (error?: any) => void) {
-    const sourceStream: request.Request = request({
-      url:
-        "https://old.nasdaq.com/screening/companies-by-name.aspx?letter=0&exchange=" +
-        exchange +
-        "&render=download",
-
-      headers: {
-        "User-Agent":
-          "curl/7.47.0"
-      }
-    });
-
-    const lineSplitter = new LineSplitter();
-    const quotedCsvParser = new QuotedCsvParser({ skipHeaders: false });
-    const securityParser = new SecurityParser(exchange);
-
-    sourceStream
-      .pipe(lineSplitter)
-      .pipe(quotedCsvParser)
-      .pipe(securityParser);
-
-    sourceStream.on("error", err => {
-      console.log("REQUEST ERROR", err);
-    });
-
-    securityParser.on("readable", () => {
-      let security: Security;
-
-      while ((security = securityParser.read())) {
-        this._securityDatastore.insertSecurityIfNotPresent(security);
-      }
-    });
-
-    securityParser.on("error", error => {
-      console.log("error");
-      console.log("SecurityParser encountered an error:", error);
-      done(error);
-    });
-
-    securityParser.on("end", () => {
-      done();
-    });
-  }
-
-  fetchAllOld(done?: (error?: any) => void) {
-    console.log("symbols fetcher fetch all");
-    const exchanges = ["nasdaq", "nyse", "AMEX"];
-
-    let timesCalled = 0;
-
-    exchanges.forEach((exchange: string) => {
-      this.fetch(exchange, (error?: string) => {
-        if (typeof error != "undefined") {
-          if (done) {
-            done(error);
-          }
-          return;
-        }
-
-        if (++timesCalled == exchanges.length) {
-          // if we've been called once for each, we're finished
-          if (done) {
-            done();
-          }
-        }
-      });
-    });
   }
 
   async fetchAll() {

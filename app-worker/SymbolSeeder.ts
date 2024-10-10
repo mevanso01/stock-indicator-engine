@@ -20,15 +20,15 @@ class SymbolSeeder {
       const lineSplitter = new LineSplitter();
       const quotedCsvParser = new QuotedCsvParser({ skipHeaders: false });
       const securityParser = new SecurityParser(exchange);
-  
+
       sourceStream
         .pipe(lineSplitter)
         .pipe(quotedCsvParser)
         .pipe(securityParser);
   
       securityParser.on("readable", () => {
-        let security: Security;
-  
+        let security;
+
         while ((security = securityParser.read())) {
           const s = this._securityDatastore.getSecurity(security.symbol)
           if (s) { // Set security info
@@ -41,12 +41,12 @@ class SymbolSeeder {
           }
         }
       });
-   
+
       securityParser.on("error", error => {
         console.log("SymbolSeeder encountered an error:", error);
         reject(error)
       });
-  
+
       securityParser.on("end", () => {
         resolve(null)
       });
