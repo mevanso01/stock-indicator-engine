@@ -67,6 +67,7 @@ class DiscoveryRedisHandler {
 
         let should_include = false
         if (test_symbols.indexOf(symbol) < 0 &&
+          symbol &&
           !symbol.includes("=") &&
           !symbol.includes("+") &&
           !symbol.includes("-")) {

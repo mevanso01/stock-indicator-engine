@@ -661,6 +661,7 @@ class Server {
     this.securityDatastore.forEach(s => {
       let should_include = false
       if (test_symbols.indexOf(s.symbol) < 0 &&
+        s.symbol &&
         !s.symbol.includes("=") &&
         !s.symbol.includes("+") &&
         !s.symbol.includes("-")) {
