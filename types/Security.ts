@@ -13,6 +13,7 @@ import { RealtimeUpdateChunk } from './RealtimeUpdateItem';
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
 import { SecurityAggItem } from './SecurityAggItem';
+import { SecurityVolAvgData } from './SecurityVolAvgData';
 
 import config = require('../config/Config');
 
@@ -62,16 +63,7 @@ class Security {
   private _moneyFlow: TFObject<Array<number>>;
   private _realVol: TFObject<Array<number>>;
   private _avgVolume: number;    // Average volume
-  UV = 0;           // Unusual volume: 1 day
-  UV1m = 0;         // Unusual volume: 1 min
-  UV5m = 0;         // Unusual volume: 5 min
-  UV15m = 0;        // Unusual volume: 15 min
-  UV30m = 0;        // Unusual volume: 30 min
-  UV1h = 0;         // Unusual volume: 1 hour
-  UV2h = 0;         // Unusual volume: 2 hour
-  UV4h = 0;         // Unusual volume: 4 hour
-  UV1W = 0;         // Unusual volume: 1 week
-  UV1M = 0;         // Unusual volume: 1 month
+  private _uVol: TFObject<number>;
   private _AV: number;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
@@ -95,9 +87,7 @@ class Security {
 
   volAggHistory: TFObject<Array<SecurityVolAggItem>> = null;          // Last 10 data points of (vw, v) aggs data for today for every timeframe, in desc order. There's no time gap in this array. This includes current volAggStatus value.
   volAggStatus: TFObject<SecurityVolAggStatus> = null;                // status data for vol agg calculation
-  volAvgData: {
-    [minute: number]: TFObject<number>
-  } = null;                                                           // Last 30 days volume average data for each minute of the day for each timeframe window
+  volAvgData: SecurityVolAvgData = null;                              // Last 30 days volume average data for each minute of the day for each timeframe window
   private _splitHistory: Array<any> = null;        // Last 30 day stock split history
 
   tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;            // status data for trade count calculation
@@ -355,6 +345,24 @@ class Security {
       rtStream.push(realtimeUpdate);
 
       this.updateRedisStore('rv', this.getMoneyFlow(null, true));
+    }
+  }
+
+  get uVol(): TFObject<number> {
+    return this._uVol;
+  }
+  set uVol(value: TFObject<number>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._uVol)) {
+      this._uVol = value;
+    }
+  }
+  uVolTF(timeframe: string, value: number) {
+    if (!isNaN(value)) {
+      value = parseFloat((value || 0).toFixed(2));
+    }
+    if (value !== this._uVol[timeframe]) {
+      this._uVol[timeframe] = value;
+      this.updateRedisStore(this.getUVolFieldName(timeframe), value);
     }
   }
 
@@ -691,6 +699,18 @@ class Security {
       '1w': [0, 0],
       '1mo': [0, 0]
     }
+    this.uVol = {
+      '1m': 0,
+      '5m': 0,
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': UV,
+      '1w': 0,
+      '1mo': 0
+    }
     this.VWAP = {
       '1m': 0,
       '5m': 0,
@@ -859,16 +879,6 @@ class Security {
     this.lowCount = lowCount;
     this.priorDayLast = 0;
     this.avgVolume = avgVolume;
-    this.UV = UV;
-    this.UV1m = 0;
-    this.UV5m = 0;
-    this.UV15m = 0;
-    this.UV30m = 0;
-    this.UV1h = 0;
-    this.UV2h = 0;
-    this.UV4h = 0;
-    this.UV1W = 0;
-    this.UV1M = 0;
     this.AV = AV;
     this.lastHistory = [];
     this.last1MHistory = null;
@@ -1319,6 +1329,14 @@ class Security {
     } catch (e) {}
   }
 
+  onReceiveUVCalcResult(result: TFObject<number>) {
+    for (const tf in result) {
+      if (tf !== '1w' && tf !== '1mo') {
+        this.uVolTF(tf, result[tf]);
+      }
+    }
+  }
+
   getPriceDistList(timeframe = null) {
     const res = [];
     const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
@@ -1492,20 +1510,7 @@ class Security {
     }
   }
 
-  getUVolList(timeframe = null) {
-    const totData = {
-      u: parseFloat((this.UV || 0).toFixed(2)),
-      u1m: parseFloat((this.UV1m || 0).toFixed(2)),
-      u5m: parseFloat((this.UV5m || 0).toFixed(2)),
-      u15m: parseFloat((this.UV15m || 0).toFixed(2)),
-      u30m: parseFloat((this.UV30m || 0).toFixed(2)),
-      u1h: parseFloat((this.UV1h || 0).toFixed(2)),
-      u2h: parseFloat((this.UV2h || 0).toFixed(2)),
-      u4h: parseFloat((this.UV4h || 0).toFixed(2)),
-      u1W: parseFloat((this.UV1W || 0).toFixed(2)),
-      u1M: parseFloat((this.UV1M || 0).toFixed(2)),
-    }
-
+  getUVolFieldName(timeframe: string) {
     const tfFieldMap = {
       '1m': 'u1m',
       '5m': 'u5m',
@@ -1518,11 +1523,20 @@ class Security {
       '1w': 'u1W',
       '1mo': 'u1M'
     }
+    return tfFieldMap[timeframe];
+  }
 
+  getUVolList(timeframe = null) {
     if (timeframe) {
       return {
-        u: totData[tfFieldMap[timeframe]]
+        u: this.uVol[timeframe]
       }
+    }
+
+    const totData = {};
+    const timeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      totData[this.getUVolFieldName(tf)] = this.uVol[tf];
     }
 
     return totData;
@@ -2117,6 +2131,8 @@ class Security {
 
   performScheduledUpdate() {
     this.updateIsTrending();
+
+    // TOOD: call below methods only when necessary
     this.updatePriceDist();
     this.updateMomentum();
     this.updateMoneyFlow();

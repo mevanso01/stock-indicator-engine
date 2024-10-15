@@ -8,6 +8,8 @@ import os = require('os');
 import moment = require('moment-timezone');
 import Stream = require('stream');
 import { uniqBy } from 'lodash';
+import { ChildProcess, fork } from 'child_process';
+import path = require('path');
 
 import SecurityDatastore = require('./SecurityDatastore');
 import SiccodeMap = require('./SiccodeMap');
@@ -18,6 +20,7 @@ import IndicesFetcher = require('./IndicesFetcher');
 import SnapShotFetcher = require('./SnapShotFetcher');
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsFetcher = require('./NewsFetcher');
+import UVCalculator = require('./UVCalculator');
 
 import config = require('../config/Config');
 
@@ -27,6 +30,7 @@ import TradePrice = require('../types/TradePrice');
 import Security = require('../types/Security');
 import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
+import { UVCommand, UVResult } from '../types/UVCalcMsg';
 
 import NewsFilterClient from './NewsFilterClient';
 import DiscoveryRedisUpdater from './DiscoveryRedisUpdater';
@@ -47,6 +51,8 @@ import MissingSymbolSupplier = require('../datastream/MissingSymbolSupplier');
 import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
 import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
 import HaltLULDParser = require('../datastream/HaltLULDParser');
+
+import { getMinuteOffsetESTBased } from '../utils/Helper';
 
 import EventReceiver from './event-receiver';
 import KafkaListener from './event-receiver/KafkaReceiver';
@@ -77,6 +83,8 @@ class Server {
   closePriceFetcher: ClosePriceFetcher;
   newsFetcher: NewsFetcher;
   newsFilterClient: NewsFilterClient;
+  UV: UVCalculator;
+  UVCalcProcesss: Array<ChildProcess> = [];
 
   st: Stream.Transform; // Process T(Trade) event from Polygon
   agStream: Stream.Transform; // Process AM(Aggregate) event 
@@ -128,6 +136,8 @@ class Server {
 
     this.siccodeMap = new SiccodeMap();
 
+    this.UV = new UVCalculator(this.securityDatastore, null, config)
+
     // Init Polygon Event Listener
     this.eventReceiver = new KafkaListener();
 
@@ -148,6 +158,13 @@ class Server {
       const data = await this.getDiscoveryData(timeframe);
       res.send(data);
     });
+
+    this.app.post('/api/discovery/update/uv', async (req, res) => {
+      this.calculateUV();
+      res.send({
+        success: true
+      })
+    })
 
     // TODO: to be removed
     this.app.get('/api/sector/symbols/cnt', async (req, res) => {
@@ -334,7 +351,7 @@ class Server {
         stock.lowCount = 0
         stock.avgVolume = 1000000
         stock.VWAP['1d'] = 10
-        stock.UV = 200
+        stock.uVol['1d'] = 200
         stock.AV = 10000
         stock.VWAP_DIST['1d'] = 0.01
         stock.lastTradePrice = 10
@@ -419,7 +436,7 @@ class Server {
     // Process Trade event from Polygon
     this.st = new Stream.Transform({ objectMode: true });
     this.st
-      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
+      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(new SignificanceFilter())
       .pipe(new TrendingRecorder(config))
       .pipe(new TradeCounter())
@@ -429,13 +446,13 @@ class Server {
     this.aggFilter = new AggFilter()
     this.agStream = new Stream.Transform({ objectMode: true });
     this.agStream
-      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
+      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.aggFilter)
 
     this.priceStream = new Stream.Transform({ objectMode: true });
     this.priceFilter = new TradePriceFilter();
     this.priceStream
-      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher))
+      .pipe(new MissingSymbolSupplier(this.symbolFetcher, this.yearHighLowFetcher, this.closePriceFetcher, this.UV))
       .pipe(this.priceFilter)
 
     // Process Halt | LULD events from Alpaca
@@ -509,8 +526,12 @@ class Server {
     await this.closePriceFetcher.fetchAll()
     await this.newsFetcher.fetchAll()
 
+    await this.UV.allWeekMonthly();
+
     this.snapShotFetcher.fetchAll();
     this.snapShotFetcher.schedule();
+
+    this.initUVCalcProcesses();
 
     // TODO: seed symbols again using https://polygon.io/docs/#get_v1_meta_symbols__symbol__company_anchor
 
@@ -653,6 +674,64 @@ class Server {
     this.agStream.push(agg);
   }
 
+  initUVCalcProcesses() {
+    const forkProcess = () => {
+      const childP = fork(path.resolve(__dirname, './UVCalculatorHandler.js'));
+
+      childP.on('exit', () => {
+        const index = this.UVCalcProcesss.findIndex((value, index) => value === childP);
+        if (index > -1) {
+          this.UVCalcProcesss.splice(index, 1);
+        }
+        forkProcess();
+      });
+
+      childP.on('message', (message: UVResult) => {
+        const { type, symbol, result } = message;
+        if (type === 'calc') {
+          const security = this.securityDatastore.getSecurity(symbol);
+          security && security.onReceiveUVCalcResult(result);
+        }
+      });
+
+      this.UVCalcProcesss.push(childP);
+    }
+
+    forkProcess();
+  }
+
+  calculateUV() {
+    if (!this.UVCalcProcesss.length) {
+      return;
+    }
+
+    const now = new Date();
+    const mnow = moment(now);
+    const marketOpen = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
+    const marketClose = moment(now).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
+
+    if (marketWatcher.marketOpen && mnow.isBetween(marketOpen, marketClose)) {
+      console.log('DISCOVERY UV Calculate:', 'started', new Date());
+
+      let processPointer = 0;
+      this.securityDatastore.forEach((security: Security) => {
+        const timestamp = new Date();
+        const minuteOffset = getMinuteOffsetESTBased(timestamp);
+        const command: UVCommand = {
+          type: 'calc',
+          symbol: security.symbol,
+          volAggHistory: security.volAggHistory['1m'],
+          volAvgData: security.volAvgData[minuteOffset],
+          timestamp
+        }
+        this.UVCalcProcesss[processPointer].send(command);
+        processPointer = (processPointer + 1) % this.UVCalcProcesss.length;
+      })
+
+      console.log('DISCOVERY UV Calculate:', 'done', new Date());
+    }
+  }
+
   async getDiscoveryData(timeframe = null) {
     const securities = [];
     const test_symbols = (TEST_SYMBOLS || 'TEST').split(',')
@@ -696,7 +775,7 @@ class Server {
         ll: (security.latestLow || {}).price || 0,          // latest low price
         pl: security.priorDayLast,                          // prior day last
         ...security.getMomentumList(timeframe),
-        // ...security.getUVolList(timeframe),
+        ...security.getUVolList(timeframe),
         ...security.getVWapList(timeframe),
         e: security.sector,
         f: security.float || this.securityDatastore.getFloat(security.symbol),

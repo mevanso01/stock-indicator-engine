@@ -2,6 +2,7 @@ import Stream = require("stream");
 import SymbolAllocator from "../services/SymbolAllocator";
 import SecurityDatastore = require("../app-worker/SecurityDatastore");
 import SymbolFetcher = require("../app-worker/SymbolFetcher");
+import UVCalculator = require("../app-worker/UVCalculator");
 import YearHighLowFetcher = require('./YearHighLowFetcher');
 import ClosePriceFetcher = require("./ClosePriceFetcher");
 import Security = require("../types/Security");
@@ -17,8 +18,9 @@ class MissingSymbolSupplier extends Stream.Transform {
   symbolFetcher: SymbolFetcher;
   yearHighLowFetcher: YearHighLowFetcher;
   closePriceFetcher: ClosePriceFetcher;
+  UV: UVCalculator;
 
-  constructor(symbolFetcher: SymbolFetcher, yearHighLowFetcher: YearHighLowFetcher, closePriceFetcher: ClosePriceFetcher) {
+  constructor(symbolFetcher: SymbolFetcher, yearHighLowFetcher: YearHighLowFetcher, closePriceFetcher: ClosePriceFetcher, UV: UVCalculator) {
     super({objectMode: true});
 
     this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
@@ -26,6 +28,7 @@ class MissingSymbolSupplier extends Stream.Transform {
     this.symbolFetcher = symbolFetcher;
     this.yearHighLowFetcher = yearHighLowFetcher;
     this.closePriceFetcher = closePriceFetcher;
+    this.UV = UV;
   }
 
   _transform(chunk: any, encoding: BufferEncoding, callback: Stream.TransformCallback): void {
@@ -75,7 +78,10 @@ class MissingSymbolSupplier extends Stream.Transform {
 
         security = this.securityDatastore.getSecurity(symbol);
         await security.fetchStockSplits();
-        await security.fetchAggHistoryDetails();
+        await security.fetchAggHistoryDetails({
+          fetchUVol: true
+        });
+        await this.UV.singleWeekMonthly(security);
       } catch (err) {
         console.log(
           "MissingSymbolSupplier.process() encountered an error: ",
