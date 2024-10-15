@@ -397,7 +397,18 @@ class Security {
     }
     if (value !== this._gap) {
       this._gap = value;
-      this.updateRedisStore('g', parseFloat((value || 0).toFixed(2)));
+      const formattedValue = parseFloat((value || 0).toFixed(2));
+
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "gap",
+        symbol: this.symbol,
+        timeframe: null,
+        value: formattedValue,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('g', formattedValue);
     }
   }
 

@@ -13,10 +13,12 @@ export type RealtimeUpdateItem = {
   atr?: Array<any>;
   trend?: Array<any>;
   vwap_dist?: Array<any>;
+
+  gap?: number;
 }
 
 export type RealtimeUpdateChunk = {
-  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount';
+  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount' | 'gap';
   symbol: string;
   timeframe: string;
   value: any;
