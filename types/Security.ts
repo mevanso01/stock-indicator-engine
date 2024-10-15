@@ -921,7 +921,7 @@ class Security {
 
       // Get last 1 month data
       // Change this to 6 months if we need v6MHistory for UVol calculation in this datasource instance
-      const from_date = moment().tz('America/New_York').subtract(1, 'month').format('YYYY-MM-DD');  // 1 month before
+      const from_date = moment().tz('America/New_York').subtract(6, 'months').format('YYYY-MM-DD'); // 6 months before
       const to_date = moment().tz('America/New_York').format('YYYY-MM-DD')                          // current day
       const tickers = await getSnapshotBars({
         symbol: this.symbol,
@@ -940,10 +940,10 @@ class Security {
       if (Array.isArray(tickers)) {
         for (const ticker of tickers) {
           const t = moment(ticker.t);
-          // this.v6MHistory.push({
-          //   v: ticker.v,
-          //   t: ticker.t
-          // })
+          this.v6MHistory.push({
+            v: ticker.v,
+            t: ticker.t
+          })
           if (t.isSameOrAfter(t1Mago)) {
             this.last1MHistory.push({
               c: ticker.c,
@@ -1288,7 +1288,10 @@ class Security {
           volAggHistory.shift()
         }
         volAggHistory.unshift(aggItem);
-        volAggHistory.splice(10);
+        if (tf !== '1m') {
+          // Keep history for 1m timeframe for UVol calculation, for other timeframes cut it off to length 10
+          volAggHistory.splice(10);
+        }
 
         if (tf === '1m' || tf === '5m') {
           this.updateVWapDist(tf);
