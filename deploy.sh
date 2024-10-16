@@ -19,11 +19,13 @@ if [ "$BRANCH" == "prod" ]; then
   APPLICATION_ENVIRONMENT_WORKER_1="momo-discovery-prod-worker-1"
   APPLICATION_ENVIRONMENT_WORKER_2="momo-discovery-prod-worker-2"
   APPLICATION_ENVIRONMENT_WORKER_3="momo-discovery-prod-worker-3"
+  APPLICATION_ENVIRONMENT_WORKER_4="momo-discovery-prod-worker-4"
 else
   APPLICATION_ENVIRONMENT="momo-datadiscovery-beta"
   APPLICATION_ENVIRONMENT_WORKER_1="momo-discovery-beta-worker-1"
   APPLICATION_ENVIRONMENT_WORKER_2="momo-discovery-beta-worker-2"
   APPLICATION_ENVIRONMENT_WORKER_3="momo-discovery-beta-worker-3"
+  APPLICATION_ENVIRONMENT_WORKER_4="momo-discovery-beta-worker-4"
 fi
 
 PROFILE="momo"
@@ -147,3 +149,20 @@ aws elasticbeanstalk describe-environments \
   --region ${REGION} | grep '"Status": "Ready"'
 
   echo "Worker 3 Deployed!"
+
+# WORKER 4 Deployment
+aws elasticbeanstalk update-environment \
+  --environment-name ${APPLICATION_ENVIRONMENT_WORKER_4} \
+  --version-label ${VERSION_WORKER} \
+  --region ${REGION}
+
+while aws elasticbeanstalk describe-environments --environment-names ${APPLICATION_ENVIRONMENT_WORKER_4} --region ${REGION} | grep '"Status": "Updating"'; do
+  echo "Waiting for update"
+  sleep 5
+done
+
+aws elasticbeanstalk describe-environments \
+  --environment-names ${APPLICATION_ENVIRONMENT_WORKER_4} \
+  --region ${REGION} | grep '"Status": "Ready"'
+
+  echo "Worker 4 Deployed!"
