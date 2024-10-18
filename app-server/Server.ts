@@ -76,7 +76,7 @@ class Server {
     DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
 
     // Init Event streamer
-    this.eventStreamer = new KafkaStreamer();
+    // this.eventStreamer = new KafkaStreamer();
 
     // Init Redis Message Queue
     this.redisMessageQueue = new RedisMessageQueue();
@@ -279,8 +279,8 @@ class Server {
   async init() {
     this.resetDate = new Date()
 
-    const numWorkers = config.get('numWorkers');
-    this.eventStreamer.prepareChannels(numWorkers);
+    // const numWorkers = config.get('numWorkers');
+    // this.eventStreamer.prepareChannels(numWorkers);
 
     await this.symbolAllocator.allocate();
     if (this.symbolAllocator.isNewlyAllocated) {
@@ -288,7 +288,7 @@ class Server {
       await this.redisMessageQueue.publishWorkerInit();
     }
 
-    this.initPolygon();
+    // this.initPolygon();
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
