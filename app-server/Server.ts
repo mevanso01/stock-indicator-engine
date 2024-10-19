@@ -6,6 +6,7 @@ import moment = require('moment-timezone');
 import socketio = require('socket.io');
 import {
   S3,
+  GetObjectCommand,
   CopyObjectCommand,
   DeleteObjectsCommand,
   ListObjectsV2Command
@@ -50,6 +51,7 @@ class Server {
 
   discoveryJsonUpdateProcess: ChildProcess = null;
   hasChangesForDiscoveryJsonUpdate = false;
+  hasChangesForMonthlyDiscoveryBackup = false;
 
   constructor(io: socketio.Server, app: any) {
     console.log('Server started ********************************');
@@ -244,8 +246,7 @@ class Server {
     })
 
     this.app.post('/api/discovery/update/monthly-backup', async (req, res) => {
-      // TODO: load base data, and keep receiving monthly data hc, lc data from worker instances
-      // and serve them here
+      await this.backupMonthlyDiscovery();
       res.send('OK')
     })
 
@@ -287,6 +288,8 @@ class Server {
       await this.discoveryRedisHandler.resetStore();
       await this.redisMessageQueue.publishWorkerInit();
     }
+
+    await this.loadDiscoveryBaseData();
 
     // this.initPolygon();
 
@@ -334,6 +337,75 @@ class Server {
   }
 
   async loadDiscoveryBaseData() {
+    const folder = DISCOVERY_FOLDER || 'discovery';
+
+    try {
+      const listCommand = new ListObjectsV2Command({
+        Bucket: '52highandlows',
+        Prefix: folder + '/' + 'discovery-2'
+      })
+      const data = await s3.send(listCommand);
+      if (data.Contents.length === 0) {
+        return;
+      }
+
+      const contents = data.Contents.sort((a, b) => {
+        if (a.Key < b.Key)  return 1;
+        if (a.Key > b.Key)  return -1;
+        return 0;
+      });
+
+      const monthlyBaseTime = moment().tz('America/New_York').subtract(30, 'days').format('YYYY-MM-DD');
+      const weeklyBaseTime = moment().tz('America/New_York').subtract(7, 'days').format('YYYY-MM-DD');
+      let weeklyBaseItemIndex = null;
+      let monthlyBaseItemIndex = null;
+
+      const regex = new RegExp(`^${folder}/discovery-(.+)[.]json$`);
+
+      for (let i = 0 ; i < contents.length ; i ++) {
+        const item = contents[i];
+        const m = regex.exec(item.Key);
+        if (m) {
+          if (m[1] <= weeklyBaseTime && !weeklyBaseItemIndex) {
+            weeklyBaseItemIndex = i;
+          }
+          if (m[1] <= monthlyBaseTime && !monthlyBaseItemIndex) {
+            monthlyBaseItemIndex = i;
+          }
+        }
+      }
+      if (!weeklyBaseItemIndex) {
+        weeklyBaseItemIndex = contents.length - 1;
+      }
+      if (!monthlyBaseItemIndex) {
+        monthlyBaseItemIndex = contents.length - 1;
+      }
+
+      const today = moment().tz('America/New_York').format('YYYY-MM-DD');
+      for (let i = 0 ; i <= monthlyBaseItemIndex ; i ++) {
+        const item = contents[i];
+
+        // exclude today's discovery file
+        const m = regex.exec(item.Key);
+        if (m && m[1] < today) {
+          const getCommand = new GetObjectCommand({
+            Bucket: "52highandlows",
+            Key: item.Key
+          })
+          try {
+            const data1 = await s3.send(getCommand);
+            if (i == weeklyBaseItemIndex) this.securityDatastore._weeklyBaseKey = item.Key;
+            if (i == monthlyBaseItemIndex) this.securityDatastore._monthlyBaseKey = item.Key;
+
+            const json = JSON.parse(await data1.Body.transformToString());
+            this.securityDatastore.addMonthlyBaseData(item.Key, json);
+          } catch (err1) { /* empty */ }
+        }
+      }
+    } catch (err) {
+      console.log(err);
+      return;
+    }
   }
 
   scheduleDiscoveryBackup() {
@@ -386,9 +458,23 @@ class Server {
   }
 
   scheduleMonthlyDiscoveryBackup() {
+    // Are there data changes after last save?
+    this.hasChangesForMonthlyDiscoveryBackup = false;
   }
 
   async backupMonthlyDiscovery() {
+    if (!marketWatcher.marketOpen && !this.hasChangesForMonthlyDiscoveryBackup) {
+      return;
+    }
+    this.hasChangesForMonthlyDiscoveryBackup = marketWatcher.marketOpen;
+    for (const sset of this.securityDatastore._monthlyBaseData) {
+      const command: DiscoveryJsonUpdateCommand = {
+        data: Array.from(sset.data.values()),
+        monthlyS3: true,
+        monthlyS3Key: sset.s3Key
+      }
+      this.discoveryJsonUpdateProcess.send(command);
+    }
   }
 
   async backupDiscoveryData() {
