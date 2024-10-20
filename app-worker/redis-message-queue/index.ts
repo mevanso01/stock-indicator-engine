@@ -1,4 +1,4 @@
-import RedisServiceClient, { _CHANNEL_DISCOVERY_ZONE, _CHANNEL_REALTIME_DISCOVERY, _CMD_WORKER_INIT } from "../../services/RedisServiceClient";
+import RedisServiceClient, { _CHANNEL_DISCOVERY_ZONE, _CHANNEL_REALTIME_DISCOVERY, _CMD_TRADE_COUNT_UPDATE, _CMD_WORKER_INIT } from "../../services/RedisServiceClient";
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../../di';
 
@@ -17,6 +17,21 @@ class RedisMessageQueue {
       await this.redisServiceClient.cluster.publish(_CHANNEL_REALTIME_DISCOVERY, JSON.stringify(payload));
     } catch (e) {
       console.log(this.constructor.name, 'Error publishRealtimeDiscovery', e)
+    }
+  }
+
+  async publishTradeCountForLastMonth(payload: any) {
+    if (!this.redisServiceClient.connected) {
+      return null;
+    }
+    const command = {
+      cmd: _CMD_TRADE_COUNT_UPDATE,
+      content: payload
+    }
+    try {
+      await this.redisServiceClient.cluster.publish(_CHANNEL_DISCOVERY_ZONE, JSON.stringify(command))
+    } catch (e) {
+      console.log(this.constructor.name, 'Error publishTradeCountForLastMonth', e)
     }
   }
 

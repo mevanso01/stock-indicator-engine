@@ -2,6 +2,7 @@
 import Stream = require("stream");
 
 import SecurityDatastore = require("../app-worker/SecurityDatastore");
+import RedisMessageQueue from "../app-worker/redis-message-queue";
 import Security = require("../types/Security");
 import Trade = require("../types/Trade");
 
@@ -9,11 +10,13 @@ import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class TradeCounter extends Stream.Transform {
   securityDatastore: SecurityDatastore;
+  redisMessageQueue: RedisMessageQueue;
 
   constructor() {
     super({ objectMode: true });
 
     this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
+    this.redisMessageQueue = DI_container.get(DI_TOKENS.redisMessageQueue) as RedisMessageQueue;
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
@@ -162,6 +165,7 @@ class TradeCounter extends Stream.Transform {
     for (const sset of this.securityDatastore._monthlyBaseData) {
       const ds = sset.getSecurity(trade.symbol);
       if (ds) {
+        let redisUpdatePayload = null;
         const priorDayStr = sset.getDate();
         const todayStr = moment(new Date()).tz('America/New_York').format('YYYY-MM-DD');
         const pl = ds.pl * security.getSplitRatioForRange(priorDayStr, todayStr);
@@ -183,10 +187,20 @@ class TradeCounter extends Stream.Transform {
             ++ ds.hc;
             ds.lh = trade.price;
             ds.lht = now;
+            redisUpdatePayload = {
+              hc: ds.hc,
+              lh: ds.lh,
+              lht: ds.lht
+            }
           } else if (pl > trade.price) {
             ++ ds.lc;
             ds.ll = trade;
             ds.llt = now;
+            redisUpdatePayload = {
+              lc: ds.lc,
+              ll: ds.ll,
+              llt: ds.llt
+            }
           }
         } else if (ds.lh && !ds.ll) {
           if (trade.price < lh && pl > trade.price) {
@@ -194,11 +208,21 @@ class TradeCounter extends Stream.Transform {
             ++ ds.lc;
             ds.ll = trade.price;
             ds.llt = now;
+            redisUpdatePayload = {
+              lc: ds.lc,
+              ll: ds.ll,
+              llt: ds.llt
+            }
           } else if (trade.price > lh && pl < trade.price) {
             // higher than latest high and prior day
             ++ ds.hc;
             ds.lh = trade.price;
             ds.lht = now;
+            redisUpdatePayload = {
+              hc: ds.hc,
+              lh: ds.lh,
+              lht: ds.lht
+            }
           }
         } else if (!ds.lh && ds.ll) {
           if (trade.price > ll && trade.price > pl) {
@@ -206,25 +230,53 @@ class TradeCounter extends Stream.Transform {
             ++ ds.hc;
             ds.lh = trade.price;
             ds.lht = now;
+            redisUpdatePayload = {
+              hc: ds.hc,
+              lh: ds.lh,
+              lht: ds.lht
+            }
           } else if (trade.price < ll && trade.price < pl) {
             // lower than prior day
             ++ ds.lc;
             ds.ll = trade.price;
             ds.llt = now;
+            redisUpdatePayload = {
+              lc: ds.lc,
+              ll: ds.ll,
+              llt: ds.llt
+            }
           }
         } else {
           if (trade.price > lh && trade.price > pl) {
             ++ ds.hc;
             ds.lh = trade.price;
             ds.lht = now;
+            redisUpdatePayload = {
+              hc: ds.hc,
+              lh: ds.lh,
+              lht: ds.lht
+            }
           } else if (trade.price < ll && trade.price < pl) {
             ++ ds.lc;
             ds.ll = trade.price;
             ds.llt = now;
+            redisUpdatePayload = {
+              lc: ds.lc,
+              ll: ds.ll,
+              llt: ds.llt
+            }
           }
         }
 
         sset.setSecurity(ds);
+
+        if (redisUpdatePayload) {
+          this.redisMessageQueue.publishTradeCountForLastMonth({
+            symbol: trade.symbol,
+            date: sset.getDate(),
+            data: redisUpdatePayload
+          });
+        }
       }
     }
 

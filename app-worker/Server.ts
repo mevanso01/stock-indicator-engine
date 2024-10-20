@@ -128,11 +128,12 @@ class Server {
     DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
     this.securityDatastore.loadDefaultSymbols(config);
 
+    // Register RedisMessageQueue in container
+    this.redisMessageQueue = new RedisMessageQueue();
+    DI_container.bind(DI_TOKENS.redisMessageQueue).toConstant(this.redisMessageQueue);
+
     this.newsFilterClient = new NewsFilterClient(this.securityDatastore);
     this.newsFilterClient.connect();
-
-    // Init Redis Message Queue
-    this.redisMessageQueue = new RedisMessageQueue();
 
     this.siccodeMap = new SiccodeMap();
 

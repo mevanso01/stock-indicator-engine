@@ -19,7 +19,6 @@ import config = require('../config/Config');
 import { PolygonCommand, PolygonEvent } from './PolygonProcessor';
 import DiscoveryRedisHandler from './DiscoveryRedisHandler';
 import RedisMessageQueue from './redis-message-queue';
-import KafkaStreamer from './event-streamer/KafkaStreamer';
 
 import SymbolAllocator from '../services/SymbolAllocator';
 import RedisServiceClient from '../services/RedisServiceClient';
@@ -77,11 +76,12 @@ class Server {
     this.securityDatastore = new SecurityDatastore();
     DI_container.bind(DI_TOKENS.datastore).toConstant(this.securityDatastore);
 
+    // Register RedisMessageQueue in container
+    this.redisMessageQueue = new RedisMessageQueue();
+    DI_container.bind(DI_TOKENS.redisMessageQueue).toConstant(this.redisMessageQueue);
+
     // Init Event streamer
     // this.eventStreamer = new KafkaStreamer();
-
-    // Init Redis Message Queue
-    this.redisMessageQueue = new RedisMessageQueue();
 
     // Init DiscoveryRedisHandler
     this.discoveryRedisHandler = new DiscoveryRedisHandler();
@@ -292,6 +292,7 @@ class Server {
     await this.loadDiscoveryBaseData();
 
     // this.initPolygon();
+    this.listenTradeCountUpdate();
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
@@ -330,6 +331,12 @@ class Server {
     }
 
     forkProcess();
+  }
+
+  listenTradeCountUpdate() {
+    this.redisMessageQueue.onTradeCountUpdate(content => {
+      // TODO: handle content
+    })
   }
 
   async getDiscoveryData(timeframe = null) {

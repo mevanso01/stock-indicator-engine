@@ -6,6 +6,7 @@ import AlpacaHalt = require('../types/AlpacaHalt');
 
 export const _CHANNEL_DISCOVERY_ZONE = 'CHANNEL_DISCOVERY_ZONE';
 export const _CMD_WORKER_INIT = 'CMD_WORKER_INIT';
+export const _CMD_TRADE_COUNT_UPDATE = 'CMD_TRADE_COUNT_UPDATE';
 
 export const _CHANNEL_REALTIME_DISCOVERY = 'CHANNEL_REALTIME_DISCOVERY';
 
