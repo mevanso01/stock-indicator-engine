@@ -162,6 +162,60 @@ const config = convict({
     default: 6379,
     env: "REDIS_PORT"
   },
+  discoveryRedisHost: {
+    doc: "Discovery Redis server host url.",
+    format: "url",
+    default: "127.0.0.1",
+    env: "DISCOVERY_REDIS_HOST"
+  },
+  discoveryRedisPort: {
+    doc: "Discovery Redis server port.",
+    format: "port",
+    default: 6379,
+    env: "DISCOVERY_REDIS_PORT"
+  },
+  numWorkers: {
+    doc: "Number of worker processors.",
+    format: Number,
+    default: 2,
+    env: "NUM_WORKERS"
+  },
+  kafkaBrokers: {
+    doc: "List of Kafka brokers with comma separated.",
+    format: String,
+    default: "localhost:9092",
+    env: "KAFKA_BROKERS"
+  },
+  kafkaPolygonTopic: {
+    doc: "Topic name for polygon events.",
+    format: String,
+    default: "polygon-events",
+    env: "KAFKA_POLYGON_TOPIC"
+  },
+  kafkaPolygonTopicNumPartitions: {
+    doc: "Number of partitions for Polygon topic.",
+    format: Number,
+    default: 6,
+    env: "KAFKA_POLYGON_TOPIC_NUM_PARTITIONS"
+  },
+  kafkaPolygonTopicReplicaFactor: {
+    doc: "ReplicationFactor for Polygon topic.",
+    format: Number,
+    default: 1,
+    env: "KAFKA_POLYGON_TOPIC_REPLICA_FACTOR"
+  },
+  instanceType: {
+    doc: "Instance type: master/worker",
+    format: String,
+    default: "master",
+    env: "INSTANCE_TYPE"
+  },
+  workerId: {
+    doc: "Worker instance id",
+    format: Number,
+    default: 0,
+    env: "WORKER_ID"
+  }
 });
 
 config.loadFile("./config/defaults/symbols.json");

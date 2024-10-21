@@ -1,17 +1,16 @@
 import Stream = require("stream");
+import SecurityDatastore = require("../app-worker/SecurityDatastore");
 import Aggregate = require("../types/Aggregate");
-import SecurityDatastore = require("../app/SecurityDatastore");
-import Security = require("../types/Security");
+
+import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class AggFilter extends Stream.Transform {
   securityDatastore: SecurityDatastore;
-  rtStream: Stream.Transform;
   lastSaved = 0
 
-  constructor(securityDatastore: SecurityDatastore, rtStream: Stream.Transform) {
+  constructor() {
     super({ objectMode: true });
-    this.securityDatastore = securityDatastore;
-    this.rtStream = rtStream;
+    this.securityDatastore = DI_container.get(DI_TOKENS.datastore);
   }
 
   // eslint-disable-next-line @typescript-eslint/ban-types
@@ -41,29 +40,17 @@ class AggFilter extends Stream.Transform {
           agg.symbol +
           '"', agg
         );
-        security = new Security(agg.symbol);
+      } else {
+        if (!(security.lastTradePrice > 0)) { // Fix the last trade price if not exists
+          security.lastTradePrice = agg.tickClosePrice
+        }
+        security.AV = agg.AV
+
+        security.onReceiveAgg(agg)
+
+        this.securityDatastore.setSecurity(security);
+        // this.push(agg)
       }
-
-      agg.prev_VWAP_DIST = security.VWAP_DIST1m
-      if (!(security.lastTradePrice > 0)) { // Fix the last trade price if not exists
-        security.lastTradePrice = agg.tickClosePrice
-      }
-      agg.VWAP_DIST = (security.lastTradePrice - agg.VWAP) / agg.VWAP * 100
-      if (!isNaN(agg.VWAP_DIST)) {
-        agg.VWAP_DIST = parseFloat(agg.VWAP_DIST.toFixed(2))
-      }
-      agg.prev_VWAP = security.VWAP1m
-
-      security.AV = agg.AV
-      security.VWAP1m = agg.VWAP
-      security.VWAP_DIST1m = agg.VWAP_DIST
-
-      security.onReceiveAgg(agg)
-
-      this.securityDatastore.setSecurity(security);
-      // this.push(agg)
-
-      this.rtStream.push(agg);
     } catch (e) {
       console.error('Failed to save new agg:', agg, e)
     }

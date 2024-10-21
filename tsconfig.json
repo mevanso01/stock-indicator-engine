@@ -11,11 +11,14 @@
     "app.ts",
     "mockApp.ts",
     "api/**/*.ts",
-    "app/**/*.ts",
+    "app-server/**/*.ts",
+    "app-worker/**/*.ts",
     "config/**/*.ts",
     "test/**/*.ts",
     "datastream/**/*.ts",
-    "types/**/*.ts"
+    "di/**/*.ts",
+    "types/**/*.ts",
+    "services/**/*.ts"
   ],
   "exclude": [
     "node_modules",
@@ -23,6 +26,6 @@
     "**/*.test.ts",
     "**/*Tests.ts",
     "test/unit/**",
-    "app/mock/**"
+    "app-worker/mock/**"
   ]
 }
