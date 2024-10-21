@@ -23,6 +23,7 @@ class SecurityDatastore {
   _resetDate: any;
 
   _monthlyBaseData: Array<SecuritySet> = [];
+  _monthlyBaseDataMap: _Map<string, SecuritySet> = new _Map<string, SecuritySet>();
   _monthlyBaseKey = '';
   _weeklyBaseKey = '';
 
@@ -53,6 +54,7 @@ class SecurityDatastore {
     this._symbols.clear();
 
     this._monthlyBaseData = [];
+    this._monthlyBaseDataMap.clear();
 
     this._resetDate = new Date();
   }
@@ -194,6 +196,8 @@ class SecurityDatastore {
   addMonthlyBaseData(key: string, data: Array<any>) {
     const securitySet = new SecuritySet(key, data);
     this._monthlyBaseData.push(securitySet);
+    const keyDate = securitySet.getDate();
+    this._monthlyBaseDataMap.set(keyDate, securitySet);
   }
 
   getWeeklyBaseData() {
@@ -202,6 +206,20 @@ class SecurityDatastore {
 
   getMonthlyBaseData() {
     return this._monthlyBaseData.filter(ss => ss.s3Key === this._monthlyBaseKey)[0];
+  }
+
+  updateTradeCountForLastMonth(content) {
+    const { symbol, date, data } = content;
+    const sset = this._monthlyBaseDataMap.get(date);
+    if (sset) {
+      const security = sset.getSecurity(symbol);
+      if (security) {
+        for (const key in data) {
+          security[key] = data[key];
+        }
+        sset.setSecurity(security);
+      }
+    }
   }
 
   initScheduledUpdate() {

@@ -335,7 +335,7 @@ class Server {
 
   listenTradeCountUpdate() {
     this.redisMessageQueue.onTradeCountUpdate(content => {
-      // TODO: handle content
+      this.securityDatastore.updateTradeCountForLastMonth(content);
     })
   }
 
