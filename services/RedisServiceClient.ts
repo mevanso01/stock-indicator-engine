@@ -39,7 +39,7 @@ class RedisServiceClient {
    *      sc: string          // Status code
    *      rc: string          // Reason code
    *    }
-   *    lht: number           // Last Halt at: timestamp number
+   *    lha: number           // Last Halt at: timestamp number
    * }
    */
 
@@ -213,7 +213,7 @@ class RedisServiceClient {
           rc: halt.reasonCode,
           ts: halt.timestamp.getTime()
         };
-        symbolData.lht = halt.timestamp.getTime();
+        symbolData.lha = halt.timestamp.getTime();
       } else if (halt.isResume()) {
         symbolData.h = null;
       }

@@ -171,7 +171,9 @@ class TradeCounter extends Stream.Transform {
         const pl = ds.pl * security.getSplitRatioForRange(priorDayStr, todayStr);
         let lh = ds.lh;
         let ll = ds.ll;
-        if (ds.lht) {
+        if (ds.lht && ds.lht < 1000000000000) {
+          // 1000000000000 check is for handling for mis use of "lht" field. It was both use for lastHaltAt and "lht" data got dirty.
+          // Since lastHaltAt is pure Date.getTime() whereas lht here is 1/1000 of it so it can be validated here
           const lhtDateStr = moment(new Date(ds.lht * 1000)).add(1, 'day').tz('America/New_York').format('YYYY-MM-DD');
           const ratio = security.getSplitRatioForRange(lhtDateStr, todayStr);
           lh = lh * ratio;

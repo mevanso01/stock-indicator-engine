@@ -441,7 +441,7 @@ class Security {
   }
   set lastHaltAt(value: number) {
     this._lastHaltAt = value;
-    this.updateRedisStore('lht', value);
+    this.updateRedisStore('lha', value);
   }
 
   get squeeze(): TFObject<any> {
@@ -1115,7 +1115,10 @@ class Security {
           t: symbolData.h.ts
         })
       }
-      if (typeof symbolData?.lht === 'number') {
+      if (typeof symbolData?.lha === 'number') {
+        this.lastHaltAt = symbolData.lha;
+      } else if (typeof symbolData?.lht === 'number') {
+        // This case for old data for when "lht" was used for both lastHaltAt and TradeCount last high at for pre month data
         this.lastHaltAt = symbolData.lht;
       }
     } catch (e) {

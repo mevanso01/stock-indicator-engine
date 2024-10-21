@@ -230,7 +230,7 @@ const DISCOVERY_FIELDS = [
   "mf",
   "rv",
   "h",
-  "lht",
+  "lha",
   "ud",
   "tc"
 ]

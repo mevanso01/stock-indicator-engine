@@ -790,7 +790,7 @@ class Server {
         mf: security.getMoneyFlow(timeframe),                        // money flow
         rv: security.getMoneyFlow(timeframe, true),                  // real volume
         h: !!security.halt,                                          // is Halt
-        lht: security.lastHaltAt,                                    // last halt timestamp
+        lha: security.lastHaltAt,                                    // last halt timestamp
         ud: security.luld ? [security.luld.up, security.luld.down] : null,    // LULD
         // o: this.securityDatastore.hasOptions(security.symbol),
         tc: security.getTradeCount(timeframe),                        // trade count
