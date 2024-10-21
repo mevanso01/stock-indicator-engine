@@ -64,6 +64,8 @@ class RealtimeUpdateBatcher extends Stream.Transform {
         updateItem.moneyflow = [];
       } else if (chunk.type === 'realvol') {
         updateItem.volume = [];
+      } else if (chunk.type === 'uvol') {
+        updateItem.uvol = [];
       } else if (chunk.type === 'squeeze') {
         if (!updateItem.squeeze) {
           updateItem.squeeze = {};
@@ -131,6 +133,21 @@ class RealtimeUpdateBatcher extends Stream.Transform {
         }
         if (updateItem.moneyflow) {
           updateItem.moneyflow = security.getMoneyFlow(null);
+        }
+        if (updateItem.uvol) {
+          const uvol = security.getUVolList();
+          updateItem.uvol = [
+            uvol['u15m'],
+            uvol['u30m'],
+            uvol['u1h'],
+            uvol['u2h'],
+            uvol['u4h'],
+            uvol['u'],
+            uvol['u1W'],
+            uvol['u1M'],
+            uvol['u1m'],
+            uvol['u5m']
+          ]
         }
 
         batch.push(updateItem);

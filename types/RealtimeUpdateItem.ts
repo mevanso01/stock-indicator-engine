@@ -6,6 +6,7 @@ export type RealtimeUpdateItem = {
   tradecount?: Array<Array<number>>;
   volume?: Array<Array<number>>;
   moneyflow?: Array<Array<number>>;
+  uvol?: Array<number>;
   halt?: 1 | -1;
   luld?: Array<number> | -1;
 

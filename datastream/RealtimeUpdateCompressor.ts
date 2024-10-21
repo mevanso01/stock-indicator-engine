@@ -22,6 +22,7 @@ class RealtimeUpdateCompressor extends Stream.Transform {
       item.vwap_dist || null,
       item.tradecount || null,
       item.gap || null,
+      item.uvol || null,
     ]
   }
 

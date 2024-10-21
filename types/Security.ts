@@ -362,6 +362,16 @@ class Security {
     }
     if (value !== this._uVol[timeframe]) {
       this._uVol[timeframe] = value;
+
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "uvol",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
       this.updateRedisStore(this.getUVolFieldName(timeframe), value);
     }
   }
