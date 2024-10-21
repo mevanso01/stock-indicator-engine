@@ -250,12 +250,9 @@ class Server {
       res.send('OK')
     })
 
-
-    if (process.env.NODE_ENV === 'production') {
-      setTimeout(() => {
-        this.init();
-      }, 10 * 1000);
-    }
+    setTimeout(() => {
+      this.init();
+    }, 10 * 1000);
   }
 
   async dailyReset() {

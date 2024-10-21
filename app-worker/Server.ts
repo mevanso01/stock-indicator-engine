@@ -460,15 +460,13 @@ class Server {
     this.haltLULDStream = new Stream.Transform({ objectMode: true });
     this.haltLULDStream.pipe(new HaltLULDParser());
 
-    if (process.env.NODE_ENV === 'production') {
-      setTimeout(() => {
+    setTimeout(() => {
+      this.init();
+
+      this.redisMessageQueue.onSymbolAllocation(() => {
         this.init();
-  
-        this.redisMessageQueue.onSymbolAllocation(() => {
-          this.init();
-        })
-      }, 10 * 1000);
-    }
+      })
+    }, 10 * 1000);
   }
 
   async dailyReset() {

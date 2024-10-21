@@ -23,7 +23,7 @@ class KafkaListener extends EventEmitter implements EventListener {
   }
 
   async listen() {
-    await this.kafkaClient.initConsumer(`polygon-consumer-${workerId}`);
+    await this.kafkaClient.initConsumer(`polygon-consumer-${config.get('env')}-${workerId}`);
     await this.startConsuming();
   }
 
