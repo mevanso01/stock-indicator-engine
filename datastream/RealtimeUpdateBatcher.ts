@@ -65,13 +65,25 @@ class RealtimeUpdateBatcher extends Stream.Transform {
       } else if (chunk.type === 'realvol') {
         updateItem.volume = [];
       } else if (chunk.type === 'squeeze') {
-        updateItem.squeeze = [chunk.timeframe, chunk.value];
+        if (!updateItem.squeeze) {
+          updateItem.squeeze = {};
+        }
+        updateItem.squeeze[chunk.timeframe] = chunk.value;
       } else if (chunk.type === 'atr') {
-        updateItem.atr = [chunk.timeframe, chunk.value];
+        if (!updateItem.atr) {
+          updateItem.atr = {};
+        }
+        updateItem.atr[chunk.timeframe] = chunk.value;
       } else if (chunk.type === 'trend') {
-        updateItem.trend = [chunk.timeframe, chunk.value];
+        if (!updateItem.trend) {
+          updateItem.trend = {};
+        }
+        updateItem.trend[chunk.timeframe] = chunk.value;
       } else if (chunk.type === 'vwap_dist') {
-        updateItem.vwap_dist = [chunk.timeframe, chunk.value];
+        if (!updateItem.vwap_dist) {
+          updateItem.vwap_dist = {};
+        }
+        updateItem.vwap_dist[chunk.timeframe] = chunk.value;
       } else if (chunk.type === 'gap') {
         updateItem.gap = chunk.value;
       }

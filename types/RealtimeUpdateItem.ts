@@ -9,16 +9,16 @@ export type RealtimeUpdateItem = {
   halt?: 1 | -1;
   luld?: Array<number> | -1;
 
-  squeeze?: Array<any>;
-  atr?: Array<any>;
-  trend?: Array<any>;
-  vwap_dist?: Array<any>;
+  squeeze?: {[tf: string]: any};
+  atr?: {[tf: string]: any};
+  trend?: {[tf: string]: any};
+  vwap_dist?: {[tf: string]: any};
 
   gap?: number;
 }
 
 export type RealtimeUpdateChunk = {
-  type: 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount' | 'gap';
+  type: 'uvol' | 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount' | 'gap';
   symbol: string;
   timeframe: string;
   value: any;
