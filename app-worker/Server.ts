@@ -553,6 +553,9 @@ class Server {
 
   listenAgg() {
     const eventHandler = agg => {
+      if (!this.symbolAllocator.isMySymbol(agg.sym)) {
+        return;
+      }
       // console.info('New Aggregate:', agg)
       if (marketWatcher.marketOpen) { // receive only market open
         this.receiveAggregate(Aggregate.create(agg))
@@ -594,6 +597,9 @@ class Server {
           z: 1 
         }
        */
+      if (!this.symbolAllocator.isMySymbol(trade.sym)) {
+        return;
+      }
 
       // Filter out x: 4 trades
       if (trade?.x == 4) {
@@ -639,6 +645,9 @@ class Server {
       }
      */
     const eventHandler = data => {
+      if (!this.symbolAllocator.isMySymbol(data.S)) {
+        return;
+      }
       this.haltLULDStream.push(new AlpacaHalt(data));
     };
     this.polygonClient.on('s', eventHandler)
@@ -657,6 +666,9 @@ class Server {
       }
      */
     const eventHandler = data => {
+      if (!this.symbolAllocator.isMySymbol(data.S)) {
+        return;
+      }
       this.haltLULDStream.push(new AlpacaLULD(data));
     };
     this.polygonClient.on('l', eventHandler)
