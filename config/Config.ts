@@ -150,6 +150,12 @@ const config = convict({
     default: false,
     env: "DISCOVERY_CDN_INVALIDATION"
   },
+  cdnInvalidationInterval: {
+    doc: "Time interval in minutes for CDN invalidation",
+    format: Number,
+    default: 5,
+    env: "DISCOVERY_CDN_DELAY"
+  },
   redisHost: {
     doc: "Redis server host url.",
     format: "url",

@@ -29,9 +29,9 @@ import { DiscoveryJsonUpdateCommand } from '../types/DiscoveryJsonUpdateMsg';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
-const s3          = new S3({ region: 'us-east-1' });
+const s3 = new S3({ region: 'us-east-1' });
 
-const DISCOVERY_FOLDER    = process.env.DISCOVERY_FOLDER;
+const DISCOVERY_FOLDER = process.env.DISCOVERY_FOLDER;
 
 
 class Server {
@@ -51,6 +51,7 @@ class Server {
   discoveryJsonUpdateProcess: ChildProcess = null;
   hasChangesForDiscoveryJsonUpdate = false;
   hasChangesForMonthlyDiscoveryBackup = false;
+  lastCDNInvalidationTimeStamp: number = null;
 
   constructor(io: socketio.Server, app: any) {
     console.log('Server started ********************************');
@@ -455,6 +456,16 @@ class Server {
         dailyCdn: true,
         dailyCdnInvalidation: config.get('cdnInvalidation')
       }
+
+      const now = moment().tz('America/New_York');
+      const nowInMinutes = now.get('hour') * 60 + now.get('minute');
+      if (this.lastCDNInvalidationTimeStamp && nowInMinutes - this.lastCDNInvalidationTimeStamp < config.get('cdnInvalidationInterval')) {
+        command.dailyCdn = false;
+      } else {
+        command.dailyCdn = true;
+        this.lastCDNInvalidationTimeStamp = nowInMinutes;
+      }
+
       this.discoveryJsonUpdateProcess.send(command);
     } catch (err) {
       console.log('Error backupDiscoveryJson', err);
