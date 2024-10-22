@@ -95,12 +95,6 @@ const config = convict({
     default: "momoActivetick-env",
     env: "DATASOURCE_ENVIRONMENT_NAME"
   },
-  tradeMeterPeriod: {
-    doc: "How large (in milleseconds) the trade meter window is.",
-    format: "*",
-    default: 1000 * 60 * 2,
-    env: "TRADE_METER_PERIOD"
-  },
   tradeMeterFrequency: {
     doc: "How long (in milleseconds) between trade meter updates.",
     format: "*",
