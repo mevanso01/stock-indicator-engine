@@ -16,7 +16,6 @@ import SecurityDatastore = require('../app-worker/SecurityDatastore');
 
 import config = require('../config/Config');
 
-import { PolygonCommand, PolygonEvent } from './PolygonProcessor';
 import DiscoveryRedisHandler from './DiscoveryRedisHandler';
 import RedisMessageQueue from './redis-message-queue';
 
@@ -212,16 +211,6 @@ class Server {
       })
     })
 
-    this.app.post('/api/connect', async (req, res) => {
-      const command: PolygonCommand = {
-        t: 'Connect'
-      }
-      this.polygonClient && this.polygonClient.send(command);
-      res.send({
-        status: 'success'
-      })
-    })
-
     this.app.post('/api/reset', async (req, res) => {
       this.dailyReset()
       res.send({
@@ -289,46 +278,10 @@ class Server {
 
     await this.loadDiscoveryBaseData();
 
-    // this.initPolygon();
     this.listenTradeCountUpdate();
 
     // this.cleanDiscoveryFiles();
     this.scheduleDiscoveryBackup();
-  }
-
-  initPolygon() {
-    console.log('STARTED LISTENING POLYGON');
-
-    const handleStatus = (data) => {
-      this.polygonStatus = data;
-    }
-
-    const forkProcess = () => {
-      this.polygonClient = fork(path.resolve(__dirname, 'PolygonProcessor.js'));
-
-      this.polygonClient.on('exit', () => {
-        this.polygonClient = null;
-        forkProcess();
-      });
-
-      this.polygonClient.on('message', (message: PolygonEvent) => {
-        let channelId;
-        let key;
-        if (message.t === 'Status') {
-          handleStatus(message.c);
-          key = 'Status';
-        } else if (message.t === 'T' || message.t === 'A') {
-          channelId = this.symbolAllocator.getWorkerId(message.c.sym);
-          key = message.c.sym;
-        } else if (message.t === 'S' || message.t === 'L') {
-          channelId = this.symbolAllocator.getWorkerId(message.c.S);
-          key = message.c.S;
-        }
-        this.eventStreamer.emit(channelId, message, key);
-      });
-    }
-
-    forkProcess();
   }
 
   listenTradeCountUpdate() {

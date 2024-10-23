@@ -11,6 +11,7 @@ import { uniqBy } from 'lodash';
 import { ChildProcess, fork } from 'child_process';
 import path = require('path');
 
+import Polygon from './Polygon';
 import SecurityDatastore = require('./SecurityDatastore');
 import SiccodeMap = require('./SiccodeMap');
 import SymbolSeeder = require('./SymbolSeeder');
@@ -54,8 +55,8 @@ import HaltLULDParser = require('../datastream/HaltLULDParser');
 
 import { getMinuteOffsetESTBased } from '../utils/Helper';
 
-import EventReceiver from './event-receiver';
-import KafkaListener from './event-receiver/KafkaReceiver';
+// import EventReceiver from './event-receiver';
+// import KafkaListener from './event-receiver/KafkaReceiver';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
@@ -92,11 +93,12 @@ class Server {
   rtStream: Stream.Transform;
   haltLULDStream: Stream.Transform;   // Process Alpaca Halt | LULD events
 
+  polygonClient: Polygon;
   polygonStatus = null;
   resetDate: Date;
 
   redisMessageQueue: RedisMessageQueue;
-  eventReceiver: EventReceiver;
+  // eventReceiver: EventReceiver;
 
 
   constructor(app: any) {
@@ -139,15 +141,22 @@ class Server {
 
     this.UV = new UVCalculator(this.securityDatastore, null, config)
 
+    // // Init Polygon Event Listener
+    // this.eventReceiver = new KafkaListener();
+
     // Init Polygon Event Listener
-    this.eventReceiver = new KafkaListener();
+    this.polygonClient = new Polygon();
 
     this.app.get('/status', async (req, res) => {
+      const polygon_status = await marketWatcher.checkMarket()
       OS.cpuUsage((v) => {
         const free_memory = OS.freememPercentage()
         res.send({
           cpu_usage: v,
           free_memory,
+          polygon: this.polygonClient.getStatus(),
+          market_open: marketWatcher.marketOpen,
+          polygon_status,
           reset_date: this.resetDate ? this.resetDate.toUTCString() : 'null',
           ds_reset_date: this.securityDatastore._resetDate ? this.securityDatastore._resetDate.toUTCString() : 'null',
         })
@@ -534,18 +543,32 @@ class Server {
 
     // TODO: seed symbols again using https://polygon.io/docs/#get_v1_meta_symbols__symbol__company_anchor
 
-    this.initPolygon();
+    this.listenTrade()
+    this.listenAgg()
+    this.listenHalt()
+    this.listenLULD()
 
     this.securityDatastore.initScheduledUpdate();
   }
 
-  initPolygon() {
+  listenAgg() {
+    const eventHandler = agg => {
+      if (!this.symbolAllocator.isMySymbol(agg.sym)) {
+        return;
+      }
+      // console.info('New Aggregate:', agg)
+      if (marketWatcher.marketOpen) { // receive only market open
+        this.receiveAggregate(Aggregate.create(agg))
+      }
+    }; 
+    // this.polygonClient.on('AM', eventHandler)
+    this.polygonClient.on('A', eventHandler)
+  }
+
+  listenTrade() {
     console.log('STARTED LISTENING POLYGON');
 
     let trades: Array<any> = [];
-    let tradeCount: {
-      [sym: string]: number
-    } = {};
 
     setInterval(() => {
       const uniqTrades = uniqBy(trades, t => [t.sym, t.p].join());
@@ -560,18 +583,8 @@ class Server {
       trades = [];
     }, 1000);
 
-    setInterval(() => {
-      for (const sym in tradeCount) {
-        const security = this.securityDatastore.getSecurity(sym);
-        if (security) {
-          security.onReceiveTradeUnfiltered(tradeCount[sym]);
-        }
-      }
 
-      tradeCount = {};
-    }, 5000);
-
-    const handleTradeMessage = (trade) => {
+    this.polygonClient.on('T', trade => {
       /**
         { ev: 'T',
           sym: 'KSS',
@@ -584,12 +597,9 @@ class Server {
           z: 1 
         }
        */
-
-      // Buffer trade count values
-      if (!tradeCount[trade.sym]) {
-        tradeCount[trade.sym] = 0;
+      if (!this.symbolAllocator.isMySymbol(trade.sym)) {
+        return;
       }
-      tradeCount[trade.sym] ++;
 
       // Filter out x: 4 trades
       if (trade?.x == 4) {
@@ -601,43 +611,67 @@ class Server {
       if ((!Array.isArray(trade.c) || !trade.c.includes(37)) && trade.s >= 100) {
         trades.push(trade);
       }
-    }
+    });
 
-    const handleAggMessage = (agg) => {
-      if (marketWatcher.marketOpen) { // receive only market open
-        this.receiveAggregate(Aggregate.create(agg))
+    // // TEST trade to test alerts
+    // setInterval(() => {
+    //   const stock = this.securityDatastore.getSecurity('TEST')
+    //   const trade = {
+    //     ev: 'T',
+    //     sym: stock.symbol,
+    //     i: 67401404,
+    //     x: 12,
+    //     p: stock.lastTradePrice + 0.2,
+    //     s: 150,
+    //     c: [14, 41],
+    //     t: new Date().getTime(),
+    //     z: 1
+    //   }
+    //   trades.push(trade)
+    // }, 1000 * 60)
+  }
+
+  listenHalt() {
+    /**
+     * {
+        "T": "s",
+        "S": "AAPL",
+        "sc": "H",
+        "sm": "Trading Halt",
+        "rc": "T12",
+        "rm": "Trading Halted; For information requested by NASDAQ",
+        "t": "2021-02-22T19:15:00Z",
+        "z": "C"
       }
-    }
-
-    const handleHaltMessage = (data) => {
+     */
+    const eventHandler = data => {
+      if (!this.symbolAllocator.isMySymbol(data.S)) {
+        return;
+      }
       this.haltLULDStream.push(new AlpacaHalt(data));
-    }
+    };
+    this.polygonClient.on('s', eventHandler)
+  }
 
-    const handleLULDMessage = (data) => {
+  listenLULD() {
+    /**
+     * {
+        "T": "l",
+        "S": "IONM",
+        "u": 3.24,
+        "d": 2.65,
+        "i": "B",
+        "t": "2023-04-06T13:34:45.565004401Z",
+        "z": "C"
+      }
+     */
+    const eventHandler = data => {
+      if (!this.symbolAllocator.isMySymbol(data.S)) {
+        return;
+      }
       this.haltLULDStream.push(new AlpacaLULD(data));
-    }
-
-    const handleStatus = (data) => {
-      this.polygonStatus = data;
-    }
-
-    this.eventReceiver.listen();
-    this.eventReceiver.on('polygon', msgStr => {
-      try {
-        const message = JSON.parse(msgStr);
-        if (message.t === 'Status') {
-          handleStatus(message.c);
-        } else if (message.t === 'T') {
-          handleTradeMessage(message.c);
-        } else if (message.t === 'A') {
-          handleAggMessage(message.c);
-        } else if (message.t === 'S') {
-          handleHaltMessage(message.c);
-        } else if (message.t === 'L') {
-          handleLULDMessage(message.c);
-        }
-      } catch (e) {}
-    })
+    };
+    this.polygonClient.on('l', eventHandler)
   }
 
   receiveTradeMessage(trade: Trade) {
