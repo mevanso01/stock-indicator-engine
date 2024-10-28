@@ -155,6 +155,15 @@ class Security {
   set isTrending(value: boolean) {
     if (value != this._isTrending) {
       this._isTrending = value;
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "trending",
+        symbol: this.symbol,
+        timeframe: null,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
       this.updateRedisStore('t', this._isTrending);
     }
   }
@@ -163,8 +172,19 @@ class Security {
     return this._lastNewsAt;
   }
   set lastNewsAt(value: string) {
-    this._lastNewsAt = value;
-    this.updateRedisStore('n', value || "");
+    if (value !== this._lastNewsAt) {
+      this._lastNewsAt = value || "";
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "news",
+        symbol: this.symbol,
+        timeframe: null,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('n', value);
+    }
   }
 
   get marketCap(): number {
