@@ -12,14 +12,16 @@ export type RealtimeUpdateItem = {
 
   squeeze?: {[tf: string]: any};
   atr?: {[tf: string]: any};
-  trend?: {[tf: string]: any};
+  trend?: {[tf: string]: any};            // This is super trend
   vwap_dist?: {[tf: string]: any};
 
   gap?: number;
+  lastNewsAt?: string;
+  trending?: boolean;                     // This is normal trending
 }
 
 export type RealtimeUpdateChunk = {
-  type: 'uvol' | 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount' | 'gap';
+  type: 'uvol' | 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount' | 'gap' | 'news' | 'trending';
   symbol: string;
   timeframe: string;
   value: any;

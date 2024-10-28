@@ -88,6 +88,10 @@ class RealtimeUpdateBatcher extends Stream.Transform {
         updateItem.vwap_dist[chunk.timeframe] = chunk.value;
       } else if (chunk.type === 'gap') {
         updateItem.gap = chunk.value;
+      } else if (chunk.type === 'news') {
+        updateItem.lastNewsAt = chunk.value;
+      } else if (chunk.type === 'trending') {
+        updateItem.trending = chunk.value;
       }
     }
 
