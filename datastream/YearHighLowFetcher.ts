@@ -61,6 +61,9 @@ class YearHighLowFetcher {
         security.yearLow = data[0].yearLow;
         security.avgVolume = data[0].avgVolume; // or avg30Volume
         security.float = data[0].sharesOutstanding;
+        if (!security.marketCap && data[0].marketCap) {
+          security.marketCap = data[0].marketCap;
+        }
         this._securityDatastore.setSecurity(security);
         // console.info('Year High/Low set for symbol:', security.symbol)
       }
@@ -92,6 +95,9 @@ class YearHighLowFetcher {
             security.yearLow = item.yearLow;
             security.avgVolume = item.avgVolume;
             security.float = item.sharesOutstanding;
+            if (!security.marketCap && item.marketCap) {
+              security.marketCap = item.marketCap;
+            }
             this._securityDatastore.setSecurity(security);
           }
         }
