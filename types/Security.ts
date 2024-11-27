@@ -681,6 +681,8 @@ class Security {
     this.discoveryRedisUpdater = DI_container.get(DI_TOKENS.discoveryRedisUpdater);
     this.updateRedisStore('s', symbol);
 
+    const securityDatastore = DI_container.get(DI_TOKENS.datastore);
+
     this.priceDist = {
       '1m': [0, 0],
       '5m': [0, 0],
@@ -890,8 +892,8 @@ class Security {
     };
 
     this.sector = sector;
-    this.float = 0;
-    this.shortRatio = DI_container.get(DI_TOKENS.datastore).getShortRatio(symbol);
+    this.float = securityDatastore.getFloat(symbol);
+    this.shortRatio = securityDatastore.getShortRatio(symbol);
     this.industry = industry;
     this.marketCap = 0;
     this.ipoYear = ipoYear;
@@ -1499,12 +1501,12 @@ class Security {
     try {
       const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
 
+      const securityDatastore = DI_container.get(DI_TOKENS.datastore);
       const now = new Date();
 
       for (const tf of timeframes) {
         if (tf === '1mo') {
           let m1m = 0;
-          const securityDatastore = DI_container.get(DI_TOKENS.datastore);
           const monthlyBaseData = securityDatastore.getMonthlyBaseData();
           if (monthlyBaseData) {
             const m_security = monthlyBaseData.getSecurity(this.symbol);
@@ -1515,7 +1517,6 @@ class Security {
           this.momentumTF(tf, m1m);
         } else if (tf === '1w') {
           let m1w = 0;
-          const securityDatastore = DI_container.get(DI_TOKENS.datastore);
           const weeklyBaseData = securityDatastore.getWeeklyBaseData()
           if (weeklyBaseData) {
             const w_security = weeklyBaseData.getSecurity(this.symbol);
