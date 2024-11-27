@@ -113,7 +113,8 @@ class SecurityDatastore {
 
           const security = this.getSecurity(symbol);
           if (security) {
-            security.shortRatio = item.short_ratio || 0;
+            security.shortRatio = this.getShortRatio(symbol);
+            security.float = this.getFloat(symbol);
           }
         }
       })

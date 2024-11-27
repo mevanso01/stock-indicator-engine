@@ -60,7 +60,9 @@ class YearHighLowFetcher {
         security.yearHigh = data[0].yearHigh;
         security.yearLow = data[0].yearLow;
         security.avgVolume = data[0].avgVolume; // or avg30Volume
-        security.float = data[0].sharesOutstanding;
+        if (!security.float && data[0].sharesOutstanding) {
+          security.float = data[0].sharesOutstanding;
+        }
         if (!security.marketCap && data[0].marketCap) {
           security.marketCap = data[0].marketCap;
         }
@@ -94,7 +96,9 @@ class YearHighLowFetcher {
             security.yearHigh = item.yearHigh;
             security.yearLow = item.yearLow;
             security.avgVolume = item.avgVolume;
-            security.float = item.sharesOutstanding;
+            if (!security.float && item.sharesOutstanding) {
+              security.float = item.sharesOutstanding;
+            }
             if (!security.marketCap && item.marketCap) {
               security.marketCap = item.marketCap;
             }
