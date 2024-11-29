@@ -35,6 +35,7 @@ const FMP_API_KEY = process.env.FMP_API_KEY;
 
 class YearHighLowFetcher {
   _securityDatastore: SecurityDatastore;
+  _fetchOneBuffer: Array<string> = [];
 
   constructor(securityDatastore: SecurityDatastore) {
     this._securityDatastore = securityDatastore;
@@ -49,8 +50,22 @@ class YearHighLowFetcher {
       console.info('Only Valid symbols are supported:', symbol)
       return
     }
+    if (this._fetchOneBuffer.includes(symbol)) {
+      return
+    }
+
     const url = `https://financialmodelingprep.com/api/v3/quote/${symbol}?apikey=${FMP_API_KEY}`;
+
     try {
+      let waitCnt = 0;
+      while (this._fetchOneBuffer.length > 10 && waitCnt < 30) {
+        const randomMS = Math.ceil(Math.random() * 1000);
+        await Bluebird.delay(randomMS);
+        waitCnt ++;
+      }
+
+      this._fetchOneBuffer.push(symbol);
+
       const response = await rp(url)
       const data = JSON.parse(response)
 
@@ -71,6 +86,11 @@ class YearHighLowFetcher {
       }
     } catch (e) {
       console.error('Error YearHighLowFetcher fetchOne', symbol, url, e);
+    } finally {
+      const index = this._fetchOneBuffer.indexOf(symbol);
+      if (index > -1) {
+        this._fetchOneBuffer.splice(index, 1);
+      }
     }
 
     done && done()
