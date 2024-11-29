@@ -72,8 +72,8 @@ class MissingSymbolSupplier extends Stream.Transform {
         security = new Security(symbol);
         this.securityDatastore.setSecurity(security);
 
-        await this.yearHighLowFetcher.fetchOne(symbol);
         await this.symbolFetcher.fetchDetailsOne(symbol);
+        await this.yearHighLowFetcher.fetchOne(symbol);
         await this.closePriceFetcher.single(symbol);
 
         security = this.securityDatastore.getSecurity(symbol);
