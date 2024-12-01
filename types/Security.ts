@@ -573,6 +573,7 @@ class Security {
     if (value != this._VWAP[timeframe]) {
       this._VWAP[timeframe] = value;
       this.updateVWapDist(timeframe);
+      this.updateVWapSlope(timeframe);
     }
   }
 
@@ -1039,6 +1040,8 @@ class Security {
 
       this.updateVWapDist("1w");
       this.updateVWapDist("1mo");
+      this.updateVWapSlope("1w");
+      this.updateVWapSlope("1mo");
       this.updatePriceDist("1w");
       this.updatePriceDist("1mo");
       this.updateTradeCount("1w");
@@ -1357,6 +1360,7 @@ class Security {
 
         if (tf === '1m' || tf === '5m') {
           this.updateVWapDist(tf);
+          this.updateVWapSlope(tf);
         }
         this.updateMoneyFlow(tf);
       }
