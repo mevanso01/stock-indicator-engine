@@ -39,7 +39,8 @@ export function getMinutesForTimeframe(timeframe: string) {
     '30m': 30,
     '1h': 60,
     '2h': 120,
-    '4h': 240
+    '4h': 240,
+    '1d': 960
   }
   return minutesInfo[timeframe] || 0;
 }
