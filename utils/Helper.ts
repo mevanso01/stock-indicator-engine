@@ -115,3 +115,28 @@ export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt,
   };
   return res.toDate();
 }
+
+/**
+ * Calculates VWap slope value
+ * It first calculates artan value of dvw/dt,
+ * and then transform value to -10 ~ 10 range
+ * 
+ * @param {number} dt - delta time in seconds
+ * @param {number} dvw - delta vw
+ * @returns {number} Vwap slope value
+ */
+export function getVwapSlope(dt: number, dvw: number) {
+  let result: number;
+  if (!dt) {
+    if (!dvw) {
+      result = 0;
+    } else {
+      result = 10 * (dvw > 0 ? 1 : -1);
+    }
+  } else {
+    const atan = Math.atan(dvw / dt);
+    result = (atan / Math.PI) * 20;
+    result = parseFloat(result.toFixed(2));
+  }
+  return result;
+}

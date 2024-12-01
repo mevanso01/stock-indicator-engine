@@ -17,7 +17,7 @@ import { SecurityVolAvgData } from './SecurityVolAvgData';
 
 import config = require('../config/Config');
 
-import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe } from '../utils/Helper';
+import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe, getVwapSlope } from '../utils/Helper';
 
 import { getSnapshotBars, getStockSplit } from '../services/Api'
 
@@ -67,6 +67,7 @@ class Security {
   private _AV: number;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
+  private _VWAP_SLOPE: TFObject<any> = null;
 
   private _luld: AlpacaLULD = null;
   private _halt: AlpacaHalt = null;
@@ -604,6 +605,20 @@ class Security {
     }
   }
 
+  get VWAP_SLOPE() {
+    return this._VWAP_SLOPE;
+  }
+  set VWAP_SLOPE(value: TFObject<any>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._VWAP_SLOPE)) {
+      this._VWAP_SLOPE = value;
+    }
+  }
+  VWAP_SLOPETF(timeframe: string, value: any) {
+    if (value != this._VWAP_SLOPE[timeframe]) {
+      this._VWAP_SLOPE[timeframe] = value;
+    }
+  }
+
   get tradeCount(): TFObject<Array<number>> {
     return this._tradeCount;
   }
@@ -756,6 +771,18 @@ class Security {
       '1mo': 0
     }
     this.VWAP_DIST = {
+      '1m': 0,
+      '5m': 0,
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': 0,
+      '1w': 0,
+      '1mo': 0
+    }
+    this.VWAP_SLOPE = {
       '1m': 0,
       '5m': 0,
       '15m': 0,
@@ -1647,6 +1674,50 @@ class Security {
       }
     } catch (e) {
       console.log(this.constructor.name, 'updateVWapDist error:', e);
+    }
+  }
+
+  updateVWapSlope(timeframe = null) {
+    try {
+      const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+      for (const tf of timeframes) {
+        if (tf === '1mo') {
+          if (!this.VWAP["1d"]) {
+            this.VWAP_SLOPETF(tf, 0);
+          } else {
+            let dvw;
+            if (this.vw1MHistory.length) {
+              dvw = this.VWAP["1d"] - this.vw1MHistory[this.vw1MHistory.length - 1];
+            } else {
+              dvw = 0;
+            }
+            this.VWAP_SLOPETF(tf, getVwapSlope(this.vw1MHistory.length * 24 * 3600, dvw));
+          }
+        } else if (tf === '1w') {
+          if (!this.VWAP["1d"]) {
+            this.VWAP_SLOPETF(tf, 0);
+          } else {
+            let dvw;
+            if (this.vw1WHistory.length) {
+              dvw = this.VWAP["1d"] - this.vw1WHistory[this.vw1WHistory.length - 1];
+            } else {
+              dvw = 0;
+            }
+            this.VWAP_SLOPETF(tf, getVwapSlope(this.vw1WHistory.length * 24 * 3600, dvw));
+          }
+        } else if (tf === '1m' || tf === '5m') {
+          if (this.volAggHistory[tf].length < 2) {
+            this.VWAP_SLOPETF(tf, 0);
+          } else {
+            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
+            const dvw = this.volAggHistory[tf][0].vw - this.volAggHistory[tf][1].vw;
+            this.VWAP_SLOPETF(tf, getVwapSlope(dt, dvw));
+          }
+        } else {
+        }
+      }
+    } catch (e) {
+      console.log(this.constructor.name, 'updateVWapSlope error:', e);
     }
   }
 
