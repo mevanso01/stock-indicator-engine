@@ -616,11 +616,13 @@ class Security {
   set VWAP_SLOPE(value: TFObject<any>) {
     if (JSON.stringify(value) !== JSON.stringify(this._VWAP_SLOPE)) {
       this._VWAP_SLOPE = value;
+      this.updateRedisStore('vws', this.getVWapSlopeList(null));
     }
   }
   VWAP_SLOPETF(timeframe: string, value: any) {
     if (value != this._VWAP_SLOPE[timeframe]) {
       this._VWAP_SLOPE[timeframe] = value;
+      this.updateRedisStore('vws', this.getVWapSlopeList(null));
     }
   }
 
@@ -1675,6 +1677,17 @@ class Security {
     }
   }
 
+  getVWapSlopeList(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      res.push(this.VWAP_SLOPE[tf]);
+    }
+    if (timeframe) {
+      return res[0];
+    }
+    return res;
+  }
   updateVWapSlope(timeframe = null) {
     try {
       const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];

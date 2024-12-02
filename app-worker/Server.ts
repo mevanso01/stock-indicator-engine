@@ -829,6 +829,7 @@ class Server {
         ...security.getMomentumList(timeframe),
         ...security.getUVolList(timeframe),
         ...security.getVWapList(timeframe),
+        vws: security.getVWapSlopeList(timeframe),
         e: security.sector,
         f: security.float || this.securityDatastore.getFloat(security.symbol),
         sr: security.shortRatio,
