@@ -622,6 +622,16 @@ class Security {
   VWAP_SLOPETF(timeframe: string, value: any) {
     if (value != this._VWAP_SLOPE[timeframe]) {
       this._VWAP_SLOPE[timeframe] = value;
+
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "vwap_slope",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
       this.updateRedisStore('vws', this.getVWapSlopeList(null));
     }
   }
