@@ -1712,7 +1712,7 @@ class Security {
             } else {
               dvw = 0;
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(this.vw1MHistory.length * 24 * 3600, dvw));
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1MHistory.length + 1, dvw));
           }
         } else if (tf === '1w') {
           if (!this.VWAP["1d"]) {
@@ -1724,7 +1724,7 @@ class Security {
             } else {
               dvw = 0;
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(this.vw1WHistory.length * 24 * 3600, dvw));
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1WHistory.length + 1, dvw));
           }
         } else if (tf === '1m' || tf === '5m') {
           if (this.volAggHistory[tf].length < 2) {
@@ -1732,13 +1732,14 @@ class Security {
           } else {
             const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
             const dvw = this.volAggHistory[tf][0].vw - this.volAggHistory[tf][1].vw;
-            this.VWAP_SLOPETF(tf, getVwapSlope(dt, dvw));
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, dvw));
           }
         } else {
           if (!this.volAggHistory[tf].length) {
             this.VWAP_SLOPETF(tf, 0);
           } else {
             const currentVW = this.volAggHistory[tf][0].vw;
+            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
             let prevVW = 0;
             if (this.volAggHistory[tf].length > 1) {
               prevVW = this.volAggHistory[tf][1].vw;
@@ -1750,7 +1751,7 @@ class Security {
                 }
               }
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(getMinutesForTimeframe(tf) * 60, currentVW - prevVW));
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, currentVW - prevVW));
           }
         }
       }
