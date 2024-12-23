@@ -218,6 +218,7 @@ const DISCOVERY_FIELDS = [
   "vw",
   "vw1W",
   "vw1M",
+  "vws",
   "u1m",
   "u5m",
   "u15m",

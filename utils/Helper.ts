@@ -39,7 +39,8 @@ export function getMinutesForTimeframe(timeframe: string) {
     '30m': 30,
     '1h': 60,
     '2h': 120,
-    '4h': 240
+    '4h': 240,
+    '1d': 960
   }
   return minutesInfo[timeframe] || 0;
 }
@@ -114,4 +115,39 @@ export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt,
     res.subtract(minutes, 'minutes');
   };
   return res.toDate();
+}
+
+/**
+ * Calculates VWap slope value
+ * It first calculates artan value of dvw/dt,
+ * and then transform value to -10 ~ 10 range
+ * 
+ * @param {string} timeframe - timeframe
+ * @param {number} dt - delta time in seconds
+ * @param {number} dvw - delta vw
+ * @returns {number} Vwap slope value
+ */
+export function getVwapSlope(timeframe: string, dt: number, dvw: number) {
+  let result: number;
+  if (!dt) {
+    if (!dvw) {
+      result = 0;
+    } else {
+      result = 10 * (dvw > 0 ? 1 : -1);
+    }
+  } else {
+    let scaleFactor = 1;
+    if (timeframe === '1mo') {
+      scaleFactor = 30;
+    } else if (timeframe === '1w') {
+      scaleFactor = 7;
+    } else {
+      scaleFactor = getMinutesForTimeframe(timeframe) * 60;
+    }
+    scaleFactor = scaleFactor / 2;
+    const atan = Math.atan(dvw * scaleFactor / dt);
+    result = (atan / Math.PI) * 20;
+    result = parseFloat(result.toFixed(2));
+  }
+  return result;
 }

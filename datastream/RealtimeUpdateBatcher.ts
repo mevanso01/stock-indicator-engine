@@ -92,6 +92,8 @@ class RealtimeUpdateBatcher extends Stream.Transform {
         updateItem.lastNewsAt = chunk.value;
       } else if (chunk.type === 'trending') {
         updateItem.trending = chunk.value;
+      } else if (chunk.type === 'vwap_slope') {
+        updateItem.vwap_slope = [];
       }
     }
 
@@ -152,6 +154,9 @@ class RealtimeUpdateBatcher extends Stream.Transform {
             uvol['u1m'],
             uvol['u5m']
           ]
+        }
+        if (updateItem.vwap_slope) {
+          updateItem.vwap_slope = security.getVWapSlopeList();
         }
 
         batch.push(updateItem);

@@ -17,7 +17,7 @@ import { SecurityVolAvgData } from './SecurityVolAvgData';
 
 import config = require('../config/Config');
 
-import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe } from '../utils/Helper';
+import { getCurrentTimeframeStartingPoint, getMinuteOffsetESTBased, getMinutesForTimeframe, getVwapSlope } from '../utils/Helper';
 
 import { getSnapshotBars, getStockSplit } from '../services/Api'
 
@@ -67,6 +67,7 @@ class Security {
   private _AV: number;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
+  private _VWAP_SLOPE: TFObject<any> = null;
 
   private _luld: AlpacaLULD = null;
   private _halt: AlpacaHalt = null;
@@ -571,7 +572,12 @@ class Security {
   VWAPTF(timeframe: string, value: any) {
     if (value != this._VWAP[timeframe]) {
       this._VWAP[timeframe] = value;
-      this.updateVWapDist(timeframe);
+      if (timeframe === '1d') {
+        this.updateVWapDist('1mo');
+        this.updateVWapDist('1w');
+        this.updateVWapSlope('1mo');
+        this.updateVWapSlope('1w');
+      }
     }
   }
 
@@ -601,6 +607,32 @@ class Security {
       rtStream.push(realtimeUpdate);
 
       this.updateRedisStore(this.getVWapFieldName(timeframe), value)
+    }
+  }
+
+  get VWAP_SLOPE() {
+    return this._VWAP_SLOPE;
+  }
+  set VWAP_SLOPE(value: TFObject<any>) {
+    if (JSON.stringify(value) !== JSON.stringify(this._VWAP_SLOPE)) {
+      this._VWAP_SLOPE = value;
+      this.updateRedisStore('vws', this.getVWapSlopeList(null));
+    }
+  }
+  VWAP_SLOPETF(timeframe: string, value: any) {
+    if (value != this._VWAP_SLOPE[timeframe]) {
+      this._VWAP_SLOPE[timeframe] = value;
+
+      const realtimeUpdate: RealtimeUpdateChunk = {
+        type: "vwap_slope",
+        symbol: this.symbol,
+        timeframe,
+        value,
+      };
+      const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
+      rtStream.push(realtimeUpdate);
+
+      this.updateRedisStore('vws', this.getVWapSlopeList(null));
     }
   }
 
@@ -756,6 +788,18 @@ class Security {
       '1mo': 0
     }
     this.VWAP_DIST = {
+      '1m': 0,
+      '5m': 0,
+      '15m': 0,
+      '30m': 0,
+      '1h': 0,
+      '2h': 0,
+      '4h': 0,
+      '1d': 0,
+      '1w': 0,
+      '1mo': 0
+    }
+    this.VWAP_SLOPE = {
       '1m': 0,
       '5m': 0,
       '15m': 0,
@@ -1012,6 +1056,8 @@ class Security {
 
       this.updateVWapDist("1w");
       this.updateVWapDist("1mo");
+      this.updateVWapSlope("1w");
+      this.updateVWapSlope("1mo");
       this.updatePriceDist("1w");
       this.updatePriceDist("1mo");
       this.updateTradeCount("1w");
@@ -1328,9 +1374,8 @@ class Security {
           volAggHistory.splice(10);
         }
 
-        if (tf === '1m' || tf === '5m') {
-          this.updateVWapDist(tf);
-        }
+        this.updateVWapDist(tf);
+        this.updateVWapSlope(tf);
         this.updateMoneyFlow(tf);
       }
 
@@ -1632,21 +1677,86 @@ class Security {
           }
           const vw1WAvg = vw1W.length > 0 ? vw1W.reduce((total, num) => total + num, 0) / vw1W.length : 0;
           this.VWAP_DISTTF(tf, parseFloat((vw1WAvg ? (this.lastTradePrice - vw1WAvg) / vw1WAvg * 100 : 0).toFixed(2)));
-        } else if (tf === '1m') {
-          const vw1MAvg = this.volAggHistory['1m'].length ? this.volAggHistory['1m'][0].vw : 0;
-          this.VWAP_DISTTF(tf, parseFloat((vw1MAvg ? (this.lastTradePrice - vw1MAvg) / vw1MAvg * 100 : 0).toFixed(2)));
-        } else if (tf === '5m') {
-          const vw5MAvg = this.volAggHistory['5m'].length ? this.volAggHistory['5m'][0].vw : 0;
-          this.VWAP_DISTTF(tf, parseFloat((vw5MAvg ? (this.lastTradePrice - vw5MAvg) / vw5MAvg * 100 : 0).toFixed(2)));
         } else {
-          if (this.VWAP[tf]) {
-            const value = (this.lastTradePrice - this.VWAP[tf]) / this.VWAP[tf] * 100;
-            this.VWAP_DISTTF(tf, parseFloat((value || 0).toFixed(2)));
-          }
+          const vwAvg = this.volAggHistory[tf].length ? this.volAggHistory[tf][0].vw : 0;
+          this.VWAP_DISTTF(tf, parseFloat((vwAvg ? (this.lastTradePrice - vwAvg) / vwAvg * 100 : 0).toFixed(2)));
         }
       }
     } catch (e) {
       console.log(this.constructor.name, 'updateVWapDist error:', e);
+    }
+  }
+
+  getVWapSlopeList(timeframe = null) {
+    const res = [];
+    const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+    for (const tf of timeframes) {
+      res.push(this.VWAP_SLOPE[tf]);
+    }
+    if (timeframe) {
+      return res[0];
+    }
+    return res;
+  }
+  updateVWapSlope(timeframe = null) {
+    try {
+      const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
+      for (const tf of timeframes) {
+        if (tf === '1mo') {
+          if (!this.VWAP["1d"]) {
+            this.VWAP_SLOPETF(tf, 0);
+          } else {
+            let dvw;
+            if (this.vw1MHistory.length) {
+              dvw = this.VWAP["1d"] - this.vw1MHistory[this.vw1MHistory.length - 1];
+            } else {
+              dvw = 0;
+            }
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1MHistory.length + 1, dvw));
+          }
+        } else if (tf === '1w') {
+          if (!this.VWAP["1d"]) {
+            this.VWAP_SLOPETF(tf, 0);
+          } else {
+            let dvw;
+            if (this.vw1WHistory.length) {
+              dvw = this.VWAP["1d"] - this.vw1WHistory[this.vw1WHistory.length - 1];
+            } else {
+              dvw = 0;
+            }
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1WHistory.length + 1, dvw));
+          }
+        } else if (tf === '1m' || tf === '5m') {
+          if (this.volAggHistory[tf].length < 2) {
+            this.VWAP_SLOPETF(tf, 0);
+          } else {
+            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
+            const dvw = this.volAggHistory[tf][0].vw - this.volAggHistory[tf][1].vw;
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, dvw));
+          }
+        } else {
+          if (!this.volAggHistory[tf].length) {
+            this.VWAP_SLOPETF(tf, 0);
+          } else {
+            const currentVW = this.volAggHistory[tf][0].vw;
+            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
+            let prevVW = 0;
+            if (this.volAggHistory[tf].length > 1) {
+              prevVW = this.volAggHistory[tf][1].vw;
+            } else if (Array.isArray(this.aggHistory[tf])) {
+              for (const item of this.aggHistory[tf]) {
+                if (item.t < this.volAggHistory[tf][0].t) {
+                  prevVW = item.vw;
+                  break;
+                }
+              }
+            }
+            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, currentVW - prevVW));
+          }
+        }
+      }
+    } catch (e) {
+      console.log(this.constructor.name, 'updateVWapSlope error:', e);
     }
   }
 
