@@ -80,9 +80,13 @@ export function getMinuteOffsetESTBased(timestamp) {
  * @param {boolean} dayOpenZero If true, 1day timeframe will be 00:00AM instead of 04:00AM
  * @returns Date object
  */
-export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt, dayOpenZero: boolean, now: Date): Date {
-  const dayStart = moment(new Date()).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
-  const dayEnd = moment(new Date()).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
+export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt, dayOpenZero: boolean, now: Date = new Date()): Date {
+  if (!now) {
+    now = new Date();
+  }
+
+  const dayStart = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
+  const dayEnd = moment(now).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
 
   let res;
 

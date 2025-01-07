@@ -1314,6 +1314,9 @@ class Security {
             mf: 0,
             t: marketOpen.unix() * 1000
           } as SecurityVolAggStatus
+          if (tf === '1d') {
+            this.volAggStatus[tf].t = getCurrentTimeframeStartingPoint('1d', null, true).getTime();
+          }
         }
 
         const statusItem: SecurityVolAggStatus = this.volAggStatus[tf];
