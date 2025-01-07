@@ -81,10 +81,6 @@ export function getMinuteOffsetESTBased(timestamp) {
  * @returns Date object
  */
 export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt, dayOpenZero: boolean, now: Date = new Date()): Date {
-  if (!now) {
-    now = new Date();
-  }
-
   const dayStart = moment(now).tz('America/New_York').set('hour', 4).set('minute', 0).set('second', 0).set('millisecond', 0);
   const dayEnd = moment(now).tz('America/New_York').set('hour', 20).set('minute', 0).set('second', 0).set('millisecond', 0);
 
