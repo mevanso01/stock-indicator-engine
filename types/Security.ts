@@ -62,7 +62,7 @@ class Security {
 
   private _moneyFlow: TFObject<Array<number>>;
   private _realVol: TFObject<Array<number>>;
-  private _avgVolume: number;    // Average volume
+  private _avgVolume: number;    // Average volume, 3 months Average volume by FMP
   private _uVol: TFObject<number>;
   private _AV: number;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
