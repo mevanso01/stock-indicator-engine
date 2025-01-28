@@ -1705,9 +1705,10 @@ class Security {
     try {
       const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
       for (const tf of timeframes) {
+        let vwapSlope;
         if (tf === '1mo') {
           if (!this.VWAP["1d"]) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
           } else {
             let dvw;
             if (this.vw1MHistory.length) {
@@ -1715,11 +1716,11 @@ class Security {
             } else {
               dvw = 0;
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1MHistory.length + 1, dvw));
+            vwapSlope = getVwapSlope(tf, this.vw1MHistory.length + 1, dvw);
           }
         } else if (tf === '1w') {
           if (!this.VWAP["1d"]) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
           } else {
             let dvw;
             if (this.vw1WHistory.length) {
@@ -1727,19 +1728,19 @@ class Security {
             } else {
               dvw = 0;
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1WHistory.length + 1, dvw));
+            vwapSlope = getVwapSlope(tf, this.vw1WHistory.length + 1, dvw);
           }
         } else if (tf === '1m' || tf === '5m') {
           if (this.volAggHistory[tf].length < 2) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
           } else {
             const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
             const dvw = this.volAggHistory[tf][0].vw - this.volAggHistory[tf][1].vw;
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, dvw));
+            vwapSlope = getVwapSlope(tf, dt, dvw);
           }
         } else {
           if (!this.volAggHistory[tf].length) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
           } else {
             const currentVW = this.volAggHistory[tf][0].vw;
             const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
@@ -1754,9 +1755,10 @@ class Security {
                 }
               }
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, currentVW - prevVW));
+            vwapSlope = getVwapSlope(tf, dt, currentVW - prevVW);
           }
         }
+        this.VWAP_SLOPETF(tf, vwapSlope);
       }
     } catch (e) {
       console.log(this.constructor.name, 'updateVWapSlope error:', e);
