@@ -83,6 +83,8 @@ class Security {
   v6MHistory: Array<any> = null;      // daily volume data for last 6 month
   vw1MHistory: Array<number> = null;             // last 1 month vw history
   vw1WHistory: Array<number> = null;             // last 1 week vw history
+  vw2MValue: number = null;                      // vw value of 2 months back
+  vw2WValue: number = null;                      // vw value of 2 weeks back
 
   aggHistory: TFObject<Array<SecurityAggItem>> = null;                // Last 10 data points of Polgyon Agg data for every timeframe, in desc order
 
@@ -1008,7 +1010,9 @@ class Security {
         sort: 'desc'
       })
       // console.log("Fetched Agg history data:", this.symbol);
+      const t2Mago = moment().tz('America/New_York').subtract(2, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      const t2Wago = moment().tz('America/New_York').subtract(2, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const timeframeWindowStart1M = moment().tz('America/New_York').set('date', 1).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const timeframeWindowStart1W = moment().tz('America/New_York').set('day', 0).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
@@ -1020,12 +1024,18 @@ class Security {
             v: ticker.v,
             t: ticker.t
           })
+          if (t.isSameOrAfter(t2Mago)) {
+            this.vw2MValue = ticker.vw;
+          }
           if (t.isSameOrAfter(t1Mago)) {
             this.last1MHistory.push({
               c: ticker.c,
               t: ticker.t
             });
             this.vw1MHistory.push(ticker.vw);
+          }
+          if (t.isSameOrAfter(t2Wago)) {
+            this.vw2WValue = ticker.vw;
           }
           if (t.isSameOrAfter(t1Wago)) {
             this.vw1WHistory.push(ticker.vw);
@@ -1719,6 +1729,17 @@ class Security {
             }
             vwapSlope = getVwapSlope(tf, this.vw1MHistory.length + 1, dvw);
           }
+          if (!this.vw1MHistory.length) {
+            prevVwapSlope = 0;
+          } else {
+            let dvw;
+            if (this.vw2MValue !== null) {
+              dvw = this.vw1MHistory[this.vw1MHistory.length - 1] - this.vw2MValue;
+            } else {
+              dvw = 0;
+            }
+            prevVwapSlope = getVwapSlope(tf, 22, dvw);
+          }
         } else if (tf === '1w') {
           if (!this.VWAP["1d"]) {
             vwapSlope = 0;
@@ -1730,6 +1751,17 @@ class Security {
               dvw = 0;
             }
             vwapSlope = getVwapSlope(tf, this.vw1WHistory.length + 1, dvw);
+          }
+          if (!this.vw1WHistory.length) {
+            prevVwapSlope = 0;
+          } else {
+            let dvw;
+            if (this.vw2WValue !== null) {
+              dvw = this.vw1WHistory[this.vw1WHistory.length - 1] - this.vw2WValue;
+            } else {
+              dvw = 0;
+            }
+            prevVwapSlope = getVwapSlope(tf, 5, dvw);
           }
         } else if (tf === '1m' || tf === '5m') {
           if (this.volAggHistory[tf].length < 2) {
