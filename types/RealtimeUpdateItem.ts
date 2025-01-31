@@ -3,7 +3,7 @@ export type RealtimeUpdateItem = {
   price?: number;
   price_dist?: Array<Array<number>>;
   momentum?: Array<number>;
-  vwap_slope?: Array<number>;
+  vwap_slope?: Array<Array<number>>;
   tradecount?: Array<Array<number>>;
   volume?: Array<Array<number>>;
   moneyflow?: Array<Array<number>>;

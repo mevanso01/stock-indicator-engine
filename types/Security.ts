@@ -67,7 +67,7 @@ class Security {
   private _AV: number;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
-  private _VWAP_SLOPE: TFObject<any> = null;
+  private _VWAP_SLOPE: TFObject<Array<number>> = null;
 
   private _luld: AlpacaLULD = null;
   private _halt: AlpacaHalt = null;
@@ -621,8 +621,8 @@ class Security {
       this.updateRedisStore('vws', this.getVWapSlopeList(null));
     }
   }
-  VWAP_SLOPETF(timeframe: string, value: any) {
-    if (value != this._VWAP_SLOPE[timeframe]) {
+  VWAP_SLOPETF(timeframe: string, value: Array<number>) {
+    if (JSON.stringify(value) != JSON.stringify(this._VWAP_SLOPE[timeframe])) {
       this._VWAP_SLOPE[timeframe] = value;
 
       const realtimeUpdate: RealtimeUpdateChunk = {
@@ -802,16 +802,16 @@ class Security {
       '1mo': 0
     }
     this.VWAP_SLOPE = {
-      '1m': 0,
-      '5m': 0,
-      '15m': 0,
-      '30m': 0,
-      '1h': 0,
-      '2h': 0,
-      '4h': 0,
-      '1d': 0,
-      '1w': 0,
-      '1mo': 0
+      '1m': [0, 0],
+      '5m': [0, 0],
+      '15m': [0, 0],
+      '30m': [0, 0],
+      '1h': [0, 0],
+      '2h': [0, 0],
+      '4h': [0, 0],
+      '1d': [0, 0],
+      '1w': [0, 0],
+      '1mo': [0, 0]
     }
     this.squeeze = {
       '1m': '-',
@@ -1814,7 +1814,10 @@ class Security {
             prevVwapSlope = getVwapSlope(tf, dtPrev, prevVW - prev2VW);
           }
         }
-        this.VWAP_SLOPETF(tf, vwapSlope);
+
+        let distPercent = (vwapSlope - prevVwapSlope) / 20 * 100;
+        distPercent = parseFloat(distPercent.toFixed(2));
+        this.VWAP_SLOPETF(tf, [vwapSlope, distPercent]);
       }
     } catch (e) {
       console.log(this.constructor.name, 'updateVWapSlope error:', e);
