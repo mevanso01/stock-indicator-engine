@@ -1706,6 +1706,7 @@ class Security {
       const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
       for (const tf of timeframes) {
         let vwapSlope;
+        let prevVwapSlope;
         if (tf === '1mo') {
           if (!this.VWAP["1d"]) {
             vwapSlope = 0;
@@ -1738,24 +1739,47 @@ class Security {
             const dvw = this.volAggHistory[tf][0].vw - this.volAggHistory[tf][1].vw;
             vwapSlope = getVwapSlope(tf, dt, dvw);
           }
+          if (this.volAggHistory[tf].length < 3) {
+            prevVwapSlope = 0;
+          } else {
+            const dt = getMinutesForTimeframe(tf) * 60;
+            const dvw = this.volAggHistory[tf][1].vw - this.volAggHistory[tf][2].vw;
+            prevVwapSlope = getVwapSlope(tf, dt, dvw);
+          }
         } else {
           if (!this.volAggHistory[tf].length) {
             vwapSlope = 0;
+            prevVwapSlope = 0;
           } else {
             const currentVW = this.volAggHistory[tf][0].vw;
-            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
-            let prevVW = 0;
-            if (this.volAggHistory[tf].length > 1) {
-              prevVW = this.volAggHistory[tf][1].vw;
-            } else if (Array.isArray(this.aggHistory[tf])) {
-              for (const item of this.aggHistory[tf]) {
-                if (item.t < this.volAggHistory[tf][0].t) {
-                  prevVW = item.vw;
+            // Get 2 previous vwap data
+            let prevVW = null;
+            let prev2VW = null;
+            let lastTS = this.volAggHistory[tf][0].t;
+            const arr = this.volAggHistory[tf].concat(this.aggHistory[tf] || []);
+            for (let i = 1 ; i < arr.length ; i ++) {
+              if (arr[i].t < lastTS) {
+                if (prevVW === null) {
+                  prevVW = arr[i].vw;
+                } else if (prev2VW === null) {
+                  prev2VW = arr[i].vw;
+                  break;
+                } else {
                   break;
                 }
+                lastTS = arr[i].t;
               }
             }
+            if (prevVW === null) {
+              prevVW = 0;
+            }
+            if (prev2VW === null) {
+              prev2VW = 0;
+            }
+            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
+            const dtPrev = getMinutesForTimeframe(tf) * 60;
             vwapSlope = getVwapSlope(tf, dt, currentVW - prevVW);
+            prevVwapSlope = getVwapSlope(tf, dtPrev, prevVW - prev2VW);
           }
         }
         this.VWAP_SLOPETF(tf, vwapSlope);
