@@ -127,7 +127,7 @@ class YearHighLowFetcher {
           if (security) {
             security.yearHigh = item.yearHigh;
             security.yearLow = item.yearLow;
-            security.avgVolume = item.avgVolume;
+            security.avgVolume = item.avgVolume; // 3 months Average volume per FMP
             if (!security.marketCap && item.marketCap) {
               security.marketCap = item.marketCap;
             }
