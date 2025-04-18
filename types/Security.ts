@@ -1103,6 +1103,9 @@ class Security {
             sum: number;
           }>
         } = {};
+
+        let numberOfDays = 0;
+        let prevDateStr = null;
         for (const agg of aggs) {
           const {v, t} = agg;
           const min = getMinuteOffsetESTBased(t);
@@ -1114,7 +1117,14 @@ class Security {
           }
           sumVolPerMinute[min].cnt ++;
           sumVolPerMinute[min].sum += v;
+
+          const date = moment(new Date(t)).tz('America/New_York').format("YYYY-MM-DD");
+          if (date !== prevDateStr) {
+            numberOfDays ++;
+          }
+          prevDateStr = date;
         }
+
         const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
         const tfMinutes = {
           '1m': 1,
@@ -1139,6 +1149,13 @@ class Security {
             '1w': null,
             '1mo': null
           }
+          if (!sumVolPerMinute[minuteOffset]) {
+            sumVolPerMinute[minuteOffset] = {
+              cnt: 0,
+              sum: 0
+            }
+          }
+          sumVolPerMinute[minuteOffset].cnt = numberOfDays;
         }
         for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
           if (sumVolPerMinute[minuteOffset]) {
