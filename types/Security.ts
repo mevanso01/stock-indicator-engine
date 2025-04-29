@@ -67,7 +67,7 @@ class Security {
   private _AV: number;           // Accumulated Volume
   private _VWAP: TFObject<any> = null;    // Volume weighted average price
   private _VWAP_DIST: TFObject<any> = null;
-  private _VWAP_SLOPE: TFObject<any> = null;
+  private _VWAP_SLOPE: TFObject<Array<number>> = null;
 
   private _luld: AlpacaLULD = null;
   private _halt: AlpacaHalt = null;
@@ -83,6 +83,8 @@ class Security {
   v6MHistory: Array<any> = null;      // daily volume data for last 6 month
   vw1MHistory: Array<number> = null;             // last 1 month vw history
   vw1WHistory: Array<number> = null;             // last 1 week vw history
+  vw2MValue: number = null;                      // vw value of 2 months back
+  vw2WValue: number = null;                      // vw value of 2 weeks back
 
   aggHistory: TFObject<Array<SecurityAggItem>> = null;                // Last 10 data points of Polgyon Agg data for every timeframe, in desc order
 
@@ -619,8 +621,8 @@ class Security {
       this.updateRedisStore('vws', this.getVWapSlopeList(null));
     }
   }
-  VWAP_SLOPETF(timeframe: string, value: any) {
-    if (value != this._VWAP_SLOPE[timeframe]) {
+  VWAP_SLOPETF(timeframe: string, value: Array<number>) {
+    if (JSON.stringify(value) != JSON.stringify(this._VWAP_SLOPE[timeframe])) {
       this._VWAP_SLOPE[timeframe] = value;
 
       const realtimeUpdate: RealtimeUpdateChunk = {
@@ -800,16 +802,16 @@ class Security {
       '1mo': 0
     }
     this.VWAP_SLOPE = {
-      '1m': 0,
-      '5m': 0,
-      '15m': 0,
-      '30m': 0,
-      '1h': 0,
-      '2h': 0,
-      '4h': 0,
-      '1d': 0,
-      '1w': 0,
-      '1mo': 0
+      '1m': [0, 0],
+      '5m': [0, 0],
+      '15m': [0, 0],
+      '30m': [0, 0],
+      '1h': [0, 0],
+      '2h': [0, 0],
+      '4h': [0, 0],
+      '1d': [0, 0],
+      '1w': [0, 0],
+      '1mo': [0, 0]
     }
     this.squeeze = {
       '1m': '-',
@@ -1008,7 +1010,9 @@ class Security {
         sort: 'desc'
       })
       // console.log("Fetched Agg history data:", this.symbol);
+      const t2Mago = moment().tz('America/New_York').subtract(2, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const t1Mago = moment().tz('America/New_York').subtract(1, 'month').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
+      const t2Wago = moment().tz('America/New_York').subtract(2, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const t1Wago = moment().tz('America/New_York').subtract(1, 'week').set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const timeframeWindowStart1M = moment().tz('America/New_York').set('date', 1).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
       const timeframeWindowStart1W = moment().tz('America/New_York').set('day', 0).set('hour', 0).set('minute', 0).set('second', 0).set('millisecond', 0);
@@ -1020,12 +1024,18 @@ class Security {
             v: ticker.v,
             t: ticker.t
           })
+          if (t.isSameOrAfter(t2Mago)) {
+            this.vw2MValue = ticker.vw;
+          }
           if (t.isSameOrAfter(t1Mago)) {
             this.last1MHistory.push({
               c: ticker.c,
               t: ticker.t
             });
             this.vw1MHistory.push(ticker.vw);
+          }
+          if (t.isSameOrAfter(t2Wago)) {
+            this.vw2WValue = ticker.vw;
           }
           if (t.isSameOrAfter(t1Wago)) {
             this.vw1WHistory.push(ticker.vw);
@@ -1722,9 +1732,11 @@ class Security {
     try {
       const timeframes = timeframe ? [timeframe] : ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m'];
       for (const tf of timeframes) {
+        let vwapSlope;
+        let prevVwapSlope;
         if (tf === '1mo') {
           if (!this.VWAP["1d"]) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
           } else {
             let dvw;
             if (this.vw1MHistory.length) {
@@ -1732,11 +1744,22 @@ class Security {
             } else {
               dvw = 0;
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1MHistory.length + 1, dvw));
+            vwapSlope = getVwapSlope(tf, this.vw1MHistory.length + 1, dvw);
+          }
+          if (!this.vw1MHistory.length) {
+            prevVwapSlope = 0;
+          } else {
+            let dvw;
+            if (this.vw2MValue !== null) {
+              dvw = this.vw1MHistory[this.vw1MHistory.length - 1] - this.vw2MValue;
+            } else {
+              dvw = 0;
+            }
+            prevVwapSlope = getVwapSlope(tf, 22, dvw);
           }
         } else if (tf === '1w') {
           if (!this.VWAP["1d"]) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
           } else {
             let dvw;
             if (this.vw1WHistory.length) {
@@ -1744,36 +1767,74 @@ class Security {
             } else {
               dvw = 0;
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, this.vw1WHistory.length + 1, dvw));
+            vwapSlope = getVwapSlope(tf, this.vw1WHistory.length + 1, dvw);
+          }
+          if (!this.vw1WHistory.length) {
+            prevVwapSlope = 0;
+          } else {
+            let dvw;
+            if (this.vw2WValue !== null) {
+              dvw = this.vw1WHistory[this.vw1WHistory.length - 1] - this.vw2WValue;
+            } else {
+              dvw = 0;
+            }
+            prevVwapSlope = getVwapSlope(tf, 5, dvw);
           }
         } else if (tf === '1m' || tf === '5m') {
           if (this.volAggHistory[tf].length < 2) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
           } else {
             const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
             const dvw = this.volAggHistory[tf][0].vw - this.volAggHistory[tf][1].vw;
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, dvw));
+            vwapSlope = getVwapSlope(tf, dt, dvw);
+          }
+          if (this.volAggHistory[tf].length < 3) {
+            prevVwapSlope = 0;
+          } else {
+            const dt = getMinutesForTimeframe(tf) * 60;
+            const dvw = this.volAggHistory[tf][1].vw - this.volAggHistory[tf][2].vw;
+            prevVwapSlope = getVwapSlope(tf, dt, dvw);
           }
         } else {
           if (!this.volAggHistory[tf].length) {
-            this.VWAP_SLOPETF(tf, 0);
+            vwapSlope = 0;
+            prevVwapSlope = 0;
           } else {
             const currentVW = this.volAggHistory[tf][0].vw;
-            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
-            let prevVW = 0;
-            if (this.volAggHistory[tf].length > 1) {
-              prevVW = this.volAggHistory[tf][1].vw;
-            } else if (Array.isArray(this.aggHistory[tf])) {
-              for (const item of this.aggHistory[tf]) {
-                if (item.t < this.volAggHistory[tf][0].t) {
-                  prevVW = item.vw;
+            // Get 2 previous vwap data
+            let prevVW = null;
+            let prev2VW = null;
+            let lastTS = this.volAggHistory[tf][0].t;
+            const arr = this.volAggHistory[tf].concat(this.aggHistory[tf] || []);
+            for (let i = 1 ; i < arr.length ; i ++) {
+              if (arr[i].t < lastTS) {
+                if (prevVW === null) {
+                  prevVW = arr[i].vw;
+                } else if (prev2VW === null) {
+                  prev2VW = arr[i].vw;
+                  break;
+                } else {
                   break;
                 }
+                lastTS = arr[i].t;
               }
             }
-            this.VWAP_SLOPETF(tf, getVwapSlope(tf, dt, currentVW - prevVW));
+            if (prevVW === null) {
+              prevVW = 0;
+            }
+            if (prev2VW === null) {
+              prev2VW = 0;
+            }
+            const dt = Math.floor((new Date().getTime() - this.volAggHistory[tf][0].t) / 1000);
+            const dtPrev = getMinutesForTimeframe(tf) * 60;
+            vwapSlope = getVwapSlope(tf, dt, currentVW - prevVW);
+            prevVwapSlope = getVwapSlope(tf, dtPrev, prevVW - prev2VW);
           }
         }
+
+        let distPercent = (vwapSlope - prevVwapSlope) / 20 * 100;
+        distPercent = parseFloat(distPercent.toFixed(2));
+        this.VWAP_SLOPETF(tf, [vwapSlope, distPercent]);
       }
     } catch (e) {
       console.log(this.constructor.name, 'updateVWapSlope error:', e);
