@@ -46,7 +46,7 @@ class SnapShotFetcher {
           this._securityDatastore.setSecurity(security);
         } else if (type === 'vwap') {
           // Only handle 15m ~ 1d timeframes
-          if (!['1m', '5m', '1w', '1mo'].includes(timeframe)) {
+          if (!['1m', '3m', '5m', '1w', '1mo'].includes(timeframe)) {
             const { vwap } = data;
             security.VWAPTF(timeframe, vwap);
             this._securityDatastore.setSecurity(security);

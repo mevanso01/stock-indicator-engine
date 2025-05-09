@@ -34,6 +34,7 @@ export async function sleep(millisecond) {
 export function getMinutesForTimeframe(timeframe: string) {
   const minutesInfo = {
     '1m': 1,
+    '3m': 3,
     '5m': 5,
     '15m': 15,
     '30m': 30,
@@ -75,7 +76,7 @@ export function getMinuteOffsetESTBased(timestamp) {
  *  timeframe: 1w,   then Result is '2024/06/11 07:28:20 AM ET'
  *  timeframe: 1mo,   then Result is '2024/06/07 07:28:20 AM ET'
  * 
- * @param {string} timeframe '1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'
+ * @param {string} timeframe '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'
  * @param {*} tfStartedAt Starting date for calculation. Only valid for '1w' and '1mo' timeframes
  * @param {boolean} dayOpenZero If true, 1day timeframe will be 00:00AM instead of 04:00AM
  * @returns Date object

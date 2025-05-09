@@ -70,7 +70,7 @@ class DiscoveryJsonUpdater {
     const cdn_distribution_id = CDN_DISTRIBUTION_ID;
 
     if (cdn_path && cdn_distribution_id) {
-      const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+      const timeframes = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
 
       const parsedData: TFObject<Array<any>> = this.splitDiscoveryDataPerTimeframe(data);
 
@@ -138,6 +138,7 @@ class DiscoveryJsonUpdater {
   splitDiscoveryDataPerTimeframe(data: Array<any>): TFObject<Array<any>> {
     const result: TFObject<Array<any>> = {
       '1m': [],
+      '3m': [],
       '5m': [],
       '15m': [],
       '30m': [],
@@ -149,7 +150,7 @@ class DiscoveryJsonUpdater {
       '1mo': []
     }
 
-    const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+    const timeframes = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
     for (const security of data) {
       for (const tf of timeframes) {
         try {
@@ -161,6 +162,7 @@ class DiscoveryJsonUpdater {
           const arrayTypeFields = ['p', 'vws', 'z', 'tr', 'st', 'mf', 'rv', 'tc'];
           const arrayToTimeframe = {
             '1m': 8,
+            '3m': 10,
             '5m': 9,
             '15m': 0,
             '30m': 1,
@@ -179,6 +181,7 @@ class DiscoveryJsonUpdater {
           {
             const tfFieldMap = {
               '1m': 'm1',
+              '3m': 'm3',
               '5m': 'm5',
               '15m': 'm15',
               '30m': 'm30',
@@ -202,6 +205,7 @@ class DiscoveryJsonUpdater {
           {
             const tfFieldMap = {
               '1m': 'vw1m',
+              '3m': 'vw3m',
               '5m': 'vw5m',
               '15m': 'vw15m',
               '30m': 'vw30m',

@@ -204,11 +204,13 @@ const DISCOVERY_FIELDS = [
   "m30",
   "m15",
   "m5",
+  "m3",
   "m1",
   "m",
   "m1m",
   "m1w",
   "vw1m",
+  "vw3m",
   "vw5m",
   "vw15m",
   "vw30m",
@@ -220,6 +222,7 @@ const DISCOVERY_FIELDS = [
   "vw1M",
   "vws",
   "u1m",
+  "u3m",
   "u5m",
   "u15m",
   "u30m",
@@ -246,4 +249,4 @@ const DISCOVERY_FIELDS = [
   "tc"
 ]
 
-const TIMEFRAMES_IN_ORDER = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m']
+const TIMEFRAMES_IN_ORDER = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo', '1m', '5m', '3m']

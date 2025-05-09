@@ -278,9 +278,10 @@ class UVCalculator extends Stream.Transform {
 
     static calc(volAggHistory: Array<SecurityVolAggItem>, volAvgData: TFObject<number>, timestamp: Date): TFObject<number> {
         try {
-            const timeframes = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
+            const timeframes = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
             const tfMinutes = {
                 '1m': 1,
+                '3m': 3,
                 '5m': 5,
                 '15m': 15,
                 '30m': 30,
@@ -294,6 +295,7 @@ class UVCalculator extends Stream.Transform {
                 sum: number;
             }> = {
                 '1m': { cnt: 0, sum: 0 },
+                '3m': { cnt: 0, sum: 0 },
                 '5m': { cnt: 0, sum: 0 },
                 '15m': { cnt: 0, sum: 0 },
                 '30m': { cnt: 0, sum: 0 },
@@ -306,6 +308,7 @@ class UVCalculator extends Stream.Transform {
             };
             const avgVolPerTimeframe: TFObject<number> = {
                 '1m': 0,
+                '3m': 0,
                 '5m': 0,
                 '15m': 0,
                 '30m': 0,
@@ -339,6 +342,7 @@ class UVCalculator extends Stream.Transform {
 
             const result: TFObject<number> = {
                 '1m': null,
+                '3m': null,
                 '5m': null,
                 '15m': null,
                 '30m': null,
