@@ -1144,17 +1144,6 @@ class Security {
         }
 
         const timeframes = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
-        const tfMinutes = {
-          '1m': 1,
-          '3m': 3,
-          '5m': 5,
-          '15m': 15,
-          '30m': 30,
-          '1h': 60,
-          '2h': 120,
-          '4h': 240,
-          '1d': 1440
-        }
         for (let minuteOffset = 240 ; minuteOffset < 1200 ; minuteOffset ++) {
           sumVolPerMinuteTimeframe[minuteOffset] = {
             '1m': { cnt: 0, sum: 0 },
@@ -1181,7 +1170,8 @@ class Security {
           if (sumVolPerMinute[minuteOffset]) {
             const { cnt, sum } = sumVolPerMinute[minuteOffset];
             for (const tf of timeframes) {
-              for (let minute = minuteOffset ; minute < minuteOffset + tfMinutes[tf] && minute < 1200 ; minute ++) {
+              const minutesForTF = getMinutesForTimeframe(tf);
+              for (let minute = minuteOffset ; minute < minuteOffset + minutesForTF && minute < 1200 ; minute ++) {
                 sumVolPerMinuteTimeframe[minute][tf].cnt += cnt;
                 sumVolPerMinuteTimeframe[minute][tf].sum += sum;
               }

@@ -4,7 +4,7 @@ import { getSnapshotBars, getSnapshotTickers } from '../services/Api';
 import SecurityDatastore = require('../app-worker/SecurityDatastore');
 import Security = require('../types/Security');
 import SnapShotFetcher = require('../app-worker/SnapShotFetcher');
-import { getMinuteOffsetESTBased } from '../utils/Helper';
+import { getMinuteOffsetESTBased, getMinutesForTimeframe } from '../utils/Helper';
 import { SecurityVolAggItem } from '../types/SecurityVolAggItem';
 import { TFObject } from '../types/TFObject';
 
@@ -126,6 +126,8 @@ class UVCalculator extends Stream.Transform {
         }
     }
 
+    // This is not used anymore and not under maintenance.
+    // 1m, 3m, 5m timeframes are not handled here
     async single(currentTicker, aggs = null) {
         const { ticker: symbol/*, min: {v: lastMinV} */} = currentTicker    // Symbol, volume of last 1 minute
 
@@ -279,17 +281,6 @@ class UVCalculator extends Stream.Transform {
     static calc(volAggHistory: Array<SecurityVolAggItem>, volAvgData: TFObject<number>, timestamp: Date): TFObject<number> {
         try {
             const timeframes = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'];
-            const tfMinutes = {
-                '1m': 1,
-                '3m': 3,
-                '5m': 5,
-                '15m': 15,
-                '30m': 30,
-                '1h': 60,
-                '2h': 120,
-                '4h': 240,
-                '1d': 960
-            }
             const sumVolPerTimeframe: TFObject<{
                 cnt: number;
                 sum: number;
@@ -321,10 +312,11 @@ class UVCalculator extends Stream.Transform {
             };
             const now = moment(timestamp);
             for (const tf of timeframes) {
+                const minutesForTF = getMinutesForTimeframe(tf);
                 for (let i = 0 ; i < volAggHistory.length ; i ++) {
                     const { v, t } = volAggHistory[i];
                     const tfWindowStart = moment(new Date(t));
-                    const tfWindowEnd = moment(new Date(t + tfMinutes[tf] * 60 * 1000));
+                    const tfWindowEnd = moment(new Date(t + minutesForTF * 60 * 1000));
                     if (now.isBetween(tfWindowStart, tfWindowEnd)) {
                         sumVolPerTimeframe[tf].cnt ++;
                         sumVolPerTimeframe[tf].sum += v;

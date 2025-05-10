@@ -65,6 +65,7 @@ export function getMinuteOffsetESTBased(timestamp) {
  *  tfStartedAt: '2024/05/07 07:28:20 AM ET'
  * 
  *  timeframe: 1m,  then Result is '2024/06/14 07:28:00 AM ET'
+ *  timeframe: 3m,  then Result is '2024/06/14 07:27:00 AM ET'
  *  timeframe: 5m,  then Result is '2024/06/14 07:25:00 AM ET'
  *  timeframe: 15m, then Result is '2024/06/14 07:15:00 AM ET'
  *  timeframe: 30m, then Result is '2024/06/14 07:00:00 AM ET'
