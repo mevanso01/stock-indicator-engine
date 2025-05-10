@@ -1331,17 +1331,6 @@ class Security {
       const timeframesForA = ['1m', '5m', '3m'];
       // const timeframes = agg.ev === 'AM' ? timeframesForAM : timeframesForA;
       const timeframes = [...timeframesForA, ...timeframesForAM];
-      const tfMinutes = {
-        '1m': 1,
-        '3m': 3,
-        '5m': 5,
-        '15m': 15,
-        '30m': 30,
-        '1h': 60,
-        '2h': 120,
-        '4h': 240,
-        '1d': 960
-      }
 
       let now = new Date(agg.tickStartTimestamp);
       let mnow = moment(now);
@@ -1371,8 +1360,9 @@ class Security {
         const statusItem: SecurityVolAggStatus = this.volAggStatus[tf];
         const volAggHistory: Array<SecurityVolAggItem> = this.volAggHistory[tf];
 
+        const minutesForTF = getMinutesForTimeframe(tf);
         const timeWindowStart = moment(new Date(statusItem.t));
-        const timeWindowEnd = moment(timeWindowStart).add(tfMinutes[tf], 'minute');
+        const timeWindowEnd = moment(timeWindowStart).add(minutesForTF, 'minute');
 
         while (timeWindowEnd.isBefore(mnow)) {
           let lastVolAggItem: SecurityVolAggItem;
@@ -1398,8 +1388,8 @@ class Security {
           statusItem.mf = 0;
           statusItem.t = timeWindowStart.unix() * 1000;
 
-          timeWindowStart.add(tfMinutes[tf], 'minute');
-          timeWindowEnd.add(tfMinutes[tf], 'minute');
+          timeWindowStart.add(minutesForTF, 'minute');
+          timeWindowEnd.add(minutesForTF, 'minute');
         }
 
         statusItem.ave = agg.AV;
