@@ -76,7 +76,7 @@ class YearHighLowFetcher {
         security.yearHigh = data[0].yearHigh;
         security.yearLow = data[0].yearLow;
         security.avgVolume = data[0].avgVolume; // or avg30Volume
-        if (!security.marketCap && data[0].marketCap) {
+        if (data[0].marketCap) {
           security.marketCap = data[0].marketCap;
         }
         this._securityDatastore.setSecurity(security);
@@ -128,7 +128,7 @@ class YearHighLowFetcher {
             security.yearHigh = item.yearHigh;
             security.yearLow = item.yearLow;
             security.avgVolume = item.avgVolume; // 3 months Average volume per FMP
-            if (!security.marketCap && item.marketCap) {
+            if (item.marketCap) {
               security.marketCap = item.marketCap;
             }
             this._securityDatastore.setSecurity(security);
