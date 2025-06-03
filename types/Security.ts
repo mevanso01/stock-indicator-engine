@@ -94,7 +94,7 @@ class Security {
   private _splitHistory: Array<any> = null;        // Last 30 day stock split history
 
   tradeCountStatus: TFObject<SecurityTradeCountStatus> = null;            // status data for trade count calculation
-  tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;    // Last 10 data points for every timeframe except 1min and 5 min, in desc order. There's no time gap in this array. This doesn't include current tradeCountStatus value.
+  tradeCountHistory: TFObject<Array<SecurityTradeCountStatus>> = null;    // Last 10 data points for every timeframe except 1 min, 3 min, and 5 min, in desc order. There's no time gap in this array. This doesn't include current tradeCountStatus value.
 
   private _hasTradeToday: boolean;
 
@@ -2143,7 +2143,7 @@ class Security {
         let prevValue = 0;
         if (isCurrentValueValid) {
           let history = null;
-          if (tf === '1m' || tf === '5m') {
+          if (tf === '1m' || tf === '3m' || tf === '5m') {
             history = this.tradeCountHistory[tf];
           } else {
             history = (this.aggHistory[tf] || []).map((item: SecurityAggItem) => ({
@@ -2279,7 +2279,7 @@ class Security {
         } as SecurityTradeCountStatus;
       }
       // If the timestamp of status value is less than current timeframe window starting point, it means a new timeframe window has started.
-      // It means current status value is for old timeframe window and it needs to be persisted if it's 1 or 5 minute timeframe, or just ignore otherwise.
+      // It means current status value is for old timeframe window and it needs to be persisted if it's 1, 3, or 5 minute timeframe, or just ignore otherwise.
       if (this.tradeCountStatus[tf].t < timeframeWindowStartingPoint.getTime()) {
         if (tf === '1m' || tf === '5m' || tf === '3m') {
           // Persist current status value and fill the time gap with 0.
