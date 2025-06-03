@@ -34,7 +34,7 @@ class Security {
   sic_desc: string;
   private _industry: string;
   private _list_date: string;
-  private _marketCap: number;           // Priority order: Polygon marketCap, FMP marketCap
+  private _marketCap: number;           // Priority order: FMP marketCap, Polygon market_cap
   private _float: number;               // Priority order: FMP floatShared, TwelveData float, Polygon float, FMP outstandingShares
   private _shortRatio: number;
   ipoYear: number;
