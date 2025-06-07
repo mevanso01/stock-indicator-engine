@@ -1,5 +1,6 @@
 export type TFObject<Type> = {
   '1m': Type,
+  '3m': Type,
   '5m': Type,
   '15m': Type,
   '30m': Type,
