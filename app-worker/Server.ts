@@ -20,7 +20,7 @@ import SiccodeFetcher = require('./SiccodeFetcher');
 import IndicesFetcher = require('./IndicesFetcher');
 import SnapShotFetcher = require('./SnapShotFetcher');
 import TrendingFetcher = require('./TrendingFetcher');
-import NewsFetcher = require('./NewsFetcher');
+import NewsFetcher = require('./news-handler/NewsFetcher');
 import UVCalculator = require('./UVCalculator');
 
 import config = require('../config/Config');
@@ -33,7 +33,7 @@ import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import { UVCommand, UVResult } from '../types/UVCalcMsg';
 
-import NewsFilterClient from './NewsFilterClient';
+import NewsFilterClient from './news-handler/NewsFilterClient';
 import DiscoveryRedisUpdater from './DiscoveryRedisUpdater';
 import RedisMessageQueue from './redis-message-queue';
 import RedisServiceClient from '../services/RedisServiceClient';

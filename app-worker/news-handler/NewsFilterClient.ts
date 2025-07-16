@@ -1,7 +1,7 @@
 import io = require('socket.io-client')
 import moment = require('moment-timezone')
 
-import SecurityDatastore = require('./SecurityDatastore');
+import SecurityDatastore = require('../SecurityDatastore');
 
 const NEWS_FILTER_KEY = process.env.NEWS_FILTER_KEY;
 

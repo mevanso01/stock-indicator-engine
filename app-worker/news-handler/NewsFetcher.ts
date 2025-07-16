@@ -1,8 +1,8 @@
-import SecurityDatastore = require('./SecurityDatastore');
+import SecurityDatastore = require('../SecurityDatastore');
 import fetch from 'node-fetch';
 import moment = require('moment-timezone')
 
-import createHttpAgent from '../utils/HttpAgent';
+import createHttpAgent from '../../utils/HttpAgent';
 
 const NEWS_FILTER_KEY = process.env.NEWS_FILTER_KEY;
 
