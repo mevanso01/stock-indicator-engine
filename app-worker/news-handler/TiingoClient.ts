@@ -58,6 +58,8 @@ export default class TiingoClient extends NewsClient {
               } as NewsItem
             });
 
+          this.log("fetchAll updates", filteredResult.length);
+
           this.emit("updates", filteredResult);
         }
       } catch (e) {
@@ -137,6 +139,8 @@ export default class TiingoClient extends NewsClient {
                 }
               }
             }
+
+            this.log("fetchLive updates", filteredResult.length);
 
             this.emit("updates", filteredResult);
 

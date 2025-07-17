@@ -102,6 +102,8 @@ export default class NewsFilterClient extends NewsClient {
         }
       }
 
+      this.log("fetchAll updates", filteredResult.length);
+
       this.emit("updates", filteredResult);
     } catch (e) {
       this.log('fetchAll Error', e);
@@ -130,6 +132,8 @@ export default class NewsFilterClient extends NewsClient {
             } as NewsItem);
           }
         }
+
+        this.log("fetchLive updates", filteredResult.length);
 
         this.emit("updates", filteredResult);
       } catch (error) {
