@@ -72,7 +72,7 @@ export default class TiingoClient extends NewsClient {
   fetchLive() {
     let frequency = this._config.get("tiingoFetchFrequency");
     if (!frequency || isNaN(frequency)) {
-      frequency = 3;  // 3 seconds
+      frequency = 3000;  // 3 seconds
     }
 
     setInterval(async () => {

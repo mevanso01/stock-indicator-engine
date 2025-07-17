@@ -217,9 +217,9 @@ const config = convict({
     env: "WORKER_ID"
   },
   tiingoFetchFrequency: {
-    doc: "Tiingo fetcher frequency in seconds",
+    doc: "Tiingo fetcher frequency in milli-seconds",
     format: Number,
-    default: 3,
+    default: 3 * 1000,
     env: "TIINGO_FETCH_FREQUENCY"
   },
 });
