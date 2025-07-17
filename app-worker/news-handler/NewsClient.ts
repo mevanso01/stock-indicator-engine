@@ -9,8 +9,16 @@ class NewsClient extends EventEmitter {
     this.sourceList = [];
   }
 
-  fetchAll () {
-    console.log(`fetchAll from ${this.constructor.name}`);
+  async fetchAll () {
+    this.log('fetchAll invoked');
+  }
+
+  fetchLive () {
+    this.log('fetchLive invoked');
+  }
+
+  log (...args) {
+    console.log(this.constructor.name, ...args);
   }
 }
 

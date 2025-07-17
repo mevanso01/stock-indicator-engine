@@ -1,11 +1,11 @@
 import io = require('socket.io-client')
 import fetch from 'node-fetch'
 
-import NewsClient from './NewsClient';
 import { NewsItem } from '.';
+import NewsClient from './NewsClient';
 import createHttpAgent from '../../utils/HttpAgent';
 
-const NEWS_FILTER_KEY = process.env.NEWS_FILTER_KEY;
+const NEWS_FILTER_KEY = process.env.NEWS_FILTER_KEY || '';
 
 const agent = createHttpAgent();
 
@@ -32,40 +32,8 @@ export default class NewsFilterClient extends NewsClient {
     ]
   }
 
-  connect() {
-    const apiKey = NEWS_FILTER_KEY || '';
-    const socket = io.connect('http://stream.newsfilter.io?apiKey=' + apiKey);
-
-    socket.on('connect', function () {
-      console.log('NewsFilter client connected');
-    });
-
-    socket.on('articles', (payload) => {
-      try {
-        const { articles } = payload;
-        for (const article of articles) {
-          const { symbols, publishedAt } = article;
-          for (const symbol of symbols) {
-            // const security = this._securityDatastore.getSecurity(symbol)
-            // if (security) {
-            //   if (!security.lastNewsAt ||
-            //     moment(security.lastNewsAt).isBefore(moment(publishedAt))) {
-            //     security.lastNewsAt = publishedAt;
-            //     this._securityDatastore.setSecurity(security);
-
-            //     console.log("News updated: ", symbol);
-            //   }
-            // }
-          }
-        }
-      } catch (error) {
-        console.log(error);
-      }
-    });
-  }
-
   async fetchAll() {
-    console.log(this.constructor.name + " Fetching news ...");
+    this.log("fetchAll news ...");
 
     const recency = this._config.get("newsRecencyThreshold");
     let recencyInDays = 5;
@@ -139,24 +107,42 @@ export default class NewsFilterClient extends NewsClient {
               publishedAt
             } as NewsItem);
           }
-          // for (const symbol of symbols) {
-            // const security = this._securityDatastore.getSecurity(symbol)
-            // if (security) {
-            //   if (!security.lastNewsAt ||
-            //     moment(security.lastNewsAt).isBefore(moment(publishedAt))) {
-            //     security.lastNewsAt = publishedAt;
-            //     this._securityDatastore.setSecurity(security);
-            //   }
-            // }
-          // }
         }
       }
 
       this.emit("updates", filteredResult);
     } catch (e) {
-      console.log('News Fetcher error:', e);
+      this.log('fetchAll Error', e);
     }
 
-    console.log("Fetching news done");
+    this.log("fetchAll news done");
+  }
+
+  fetchLive() {
+    const socket = io.connect('http://stream.newsfilter.io?apiKey=' + NEWS_FILTER_KEY);
+
+    socket.on('connect', function () {
+      this.log('Socket client connected');
+    });
+
+    socket.on('articles', (payload) => {
+      try {
+        const { articles } = payload;
+        const filteredResult = [];
+        for (const article of articles) {
+          const { symbols, source, publishedAt } = article;
+          if (this.sourceList.includes(source?.id)) {
+            filteredResult.push({
+              symbols,
+              publishedAt
+            } as NewsItem);
+          }
+        }
+
+        this.emit("updates", filteredResult);
+      } catch (error) {
+        console.log(error);
+      }
+    });
   }
 }
