@@ -43,8 +43,10 @@ export default class TiingoClient extends NewsClient {
         if (Array.isArray(json)) {
           fetchCount = json.length;
 
-          this.lastPublishedDate = json[0].publishedDate;
-          this.lastArticleID = json[0].id;
+          if (!this.lastPublishedDate) {
+            this.lastPublishedDate = json[0].publishedDate;
+            this.lastArticleID = json[0].id;
+          }
 
           const filteredResult = json
             .filter(item => Array.isArray(item.tickers) && item.tickers.length > 0)
@@ -81,17 +83,19 @@ export default class TiingoClient extends NewsClient {
       let updatedLastPublishedDate = null;
       let updatedLastArticleID = null;
 
+      let pageLimit = 100;
+
       if (!this.lastPublishedDate) {
         const recencyInDays = this.getRecencyInDays();
         this.lastPublishedDate = moment(new Date()).subtract(recencyInDays, 'days').toISOString();
         this.lastArticleID = 0;
+        pageLimit = 1000;
       }
 
       const startDate = this.lastPublishedDate.split("T")[0];
 
       let fetchCount = 0;
       let offset = 0;
-      let pageLimit = 100;
 
       do {
         let url = `https://api.tiingo.com/tiingo/news?startDate=${startDate}&limit=${pageLimit}&offset=${offset}&sortBy=publishedDate&token=${TIINGO_KEY}`;
