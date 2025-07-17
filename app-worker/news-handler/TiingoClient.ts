@@ -1,6 +1,7 @@
 import moment = require('moment-timezone')
 import fetch from 'node-fetch'
 
+import marketWatcher from '../../services/MarketWatcher';
 import { NewsItem } from '.';
 import NewsClient from './NewsClient';
 import createHttpAgent from '../../utils/HttpAgent';
@@ -73,6 +74,10 @@ export default class TiingoClient extends NewsClient {
     }
 
     setInterval(async () => {
+      if (!marketWatcher.marketOpen) {
+        return;
+      }
+
       let updatedLastPublishedDate = null;
       let updatedLastArticleID = null;
 
