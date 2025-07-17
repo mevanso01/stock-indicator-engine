@@ -13,6 +13,7 @@ const agent = createHttpAgent();
 export default class TiingoClient extends NewsClient {
   private lastPublishedDate: string;
   private lastArticleID: number;
+  private prevFetchTimestamp: string;
 
   constructor(config: any) {
     super(config);
@@ -76,9 +77,13 @@ export default class TiingoClient extends NewsClient {
     }
 
     setInterval(async () => {
-      if (!marketWatcher.marketOpen) {
+      const nowTimestamp = moment(new Date()).format('YYYY-MM-DD HH:mm');
+      if (!marketWatcher.marketOpen && this.prevFetchTimestamp === nowTimestamp) {
+        // when market closed, fetch 1x per minute
         return;
       }
+
+      this.prevFetchTimestamp = nowTimestamp;
 
       let updatedLastPublishedDate = null;
       let updatedLastArticleID = null;
