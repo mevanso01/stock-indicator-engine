@@ -9,14 +9,12 @@ const TIINGO_KEY = process.env.TIINGO_KEY;
 
 const agent = createHttpAgent();
 
-export default class TiingClient extends NewsClient {
-  lastPublishedDate: string;
-  lastArticleID: number;
+export default class TiingoClient extends NewsClient {
+  private lastPublishedDate: string;
+  private lastArticleID: number;
 
   constructor(config: any) {
-    super();
-
-    this._config = config;
+    super(config);
 
     this.lastPublishedDate = null;
     this.lastArticleID = 0;

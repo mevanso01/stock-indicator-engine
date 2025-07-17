@@ -11,9 +11,7 @@ const agent = createHttpAgent();
 
 export default class NewsFilterClient extends NewsClient {
   constructor(config: any) {
-    super();
-
-    this._config = config;
+    super(config);
 
     this.sourceList = [
       "sandpGlobal",

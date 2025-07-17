@@ -4,9 +4,10 @@ class NewsClient extends EventEmitter {
   protected sourceList: Array<string>;
   protected _config: any;
 
-  constructor() {
+  constructor(config: any) {
     super();
 
+    this._config = config;
     this.sourceList = [];
   }
 
