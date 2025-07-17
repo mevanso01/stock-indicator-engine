@@ -42,6 +42,10 @@ class NewsHandler {
       console.log(this.constructor.name, "Error fetchAll", e);
     }
   }
+
+  configureLiveFetch() {
+    this._newsClients.forEach(client => client.fetchLive());
+  }
 }
 
 export type NewsItem = {

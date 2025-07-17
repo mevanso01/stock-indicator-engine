@@ -10,8 +10,6 @@ const NEWS_FILTER_KEY = process.env.NEWS_FILTER_KEY || '';
 const agent = createHttpAgent();
 
 export default class NewsFilterClient extends NewsClient {
-  _config;
-
   constructor(config: any) {
     super();
 
@@ -35,11 +33,7 @@ export default class NewsFilterClient extends NewsClient {
   async fetchAll() {
     this.log("fetchAll news ...");
 
-    const recency = this._config.get("newsRecencyThreshold");
-    let recencyInDays = 5;
-    if (recency && !isNaN(recency)) {
-      recencyInDays = Math.ceil(recency / 24 / 60 / 60 / 1000);
-    }
+    const recencyInDays = this.getRecencyInDays();
 
     const payload = {
       "type": "filterArticles",

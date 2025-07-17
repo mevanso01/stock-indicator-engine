@@ -2,6 +2,7 @@ import { EventEmitter } from "stream";
 
 class NewsClient extends EventEmitter {
   protected sourceList: Array<string>;
+  protected _config: any;
 
   constructor() {
     super();
@@ -15,6 +16,16 @@ class NewsClient extends EventEmitter {
 
   fetchLive () {
     this.log('fetchLive invoked');
+  }
+
+  getRecencyInDays () {
+    const recency = this._config.get("newsRecencyThreshold");
+    let recencyInDays = 5;
+    if (recency && !isNaN(recency)) {
+      recencyInDays = Math.ceil(recency / 24 / 60 / 60 / 1000);
+    }
+
+    return recencyInDays;
   }
 
   log (...args) {
