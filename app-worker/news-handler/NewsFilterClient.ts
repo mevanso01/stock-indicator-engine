@@ -115,7 +115,7 @@ export default class NewsFilterClient extends NewsClient {
   fetchLive() {
     const socket = io.connect('http://stream.newsfilter.io?apiKey=' + NEWS_FILTER_KEY);
 
-    socket.on('connect', function () {
+    socket.on('connect', () => {
       this.log('Socket client connected');
     });
 
