@@ -21,8 +21,6 @@ import IndicesFetcher = require('./IndicesFetcher');
 import SnapShotFetcher = require('./SnapShotFetcher');
 import TrendingFetcher = require('./TrendingFetcher');
 import NewsHandler from './news-handler';
-import NewsFilterClient from './news-handler/NewsFilterClient';
-import TiingoClient from './news-handler/TiingoClient';
 import UVCalculator = require('./UVCalculator');
 
 import config = require('../config/Config');
@@ -135,8 +133,8 @@ class Server {
     DI_container.bind(DI_TOKENS.redisMessageQueue).toConstant(this.redisMessageQueue);
 
     this.newsHandler = new NewsHandler();
-    this.newsHandler.addNewsClient(new NewsFilterClient(config));
-    this.newsHandler.addNewsClient(new TiingoClient(config));
+    // this.newsHandler.addNewsClient(new NewsFilterClient(config));
+    // this.newsHandler.addNewsClient(new TiingoClient(config));
 
     this.siccodeMap = new SiccodeMap();
 
