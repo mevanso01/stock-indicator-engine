@@ -49,8 +49,8 @@ import TradeCounter = require('../datastream/TradeCounter');
 import AggFilter = require('../datastream/AggFilter');
 import TradePriceFilter = require('../datastream/TradePriceFilter');
 import MissingSymbolSupplier = require('../datastream/MissingSymbolSupplier');
-import RealtimeUpdateBatcher from '../datastream/RealtimeUpdateBatcher';
-import RealtimeUpdateCompressor from '../datastream/RealtimeUpdateCompressor';
+import RealtimeDiscoveryUpdateBatcher from '../datastream/RealtimeDiscoveryUpdateBatcher';
+import RealtimeDiscoveryUpdateCompressor from '../datastream/RealtimeDiscoveryUpdateCompressor';
 import HaltLULDParser = require('../datastream/HaltLULDParser');
 
 import { getMinuteOffsetESTBased } from '../utils/Helper';
@@ -430,8 +430,8 @@ class Server {
 
 
     // Discovery Realtime update handling
-    const rtUpdateBatcher = new RealtimeUpdateBatcher(config);
-    const rtUpdateCompressor = new RealtimeUpdateCompressor();
+    const rtUpdateBatcher = new RealtimeDiscoveryUpdateBatcher(config);
+    const rtUpdateCompressor = new RealtimeDiscoveryUpdateCompressor();
     this.rtStream
       .pipe(rtUpdateBatcher)
       .pipe(rtUpdateCompressor);

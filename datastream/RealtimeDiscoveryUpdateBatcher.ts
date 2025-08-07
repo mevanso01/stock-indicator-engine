@@ -7,7 +7,7 @@ import { RealtimeUpdateChunk, RealtimeUpdateItem } from '../types/RealtimeUpdate
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
-class RealtimeUpdateBatcher extends Stream.Transform {
+class RealtimeDiscoveryUpdateBatcher extends Stream.Transform {
   _config;
   securityDatastore: SecurityDatastore;
   buffer: Map<string, RealtimeUpdateItem>;
@@ -173,4 +173,4 @@ class RealtimeUpdateBatcher extends Stream.Transform {
   }
 }
 
-export default RealtimeUpdateBatcher;
+export default RealtimeDiscoveryUpdateBatcher;

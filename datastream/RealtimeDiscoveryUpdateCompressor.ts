@@ -1,7 +1,7 @@
 import * as Stream from 'stream';
 import { RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
 
-class RealtimeUpdateCompressor extends Stream.Transform {
+class RealtimeDiscoveryUpdateCompressor extends Stream.Transform {
   constructor() {
     super({ objectMode: true });
   }
@@ -46,4 +46,4 @@ class RealtimeUpdateCompressor extends Stream.Transform {
   }
 }
 
-export default RealtimeUpdateCompressor;
+export default RealtimeDiscoveryUpdateCompressor;
