@@ -3,7 +3,7 @@ import SecurityDatastore = require('../app-worker/SecurityDatastore');
 import TradePrice = require('../types/TradePrice');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import AlpacaLULD = require('../types/AlpacaLULD');
-import { RealtimeUpdateChunk, RealtimeDiscoveryUpdateItem } from '../types/RealtimeDiscoveryUpdateItem';
+import { RealtimeDiscoveryUpdateChunk, RealtimeDiscoveryUpdateItem } from '../types/RealtimeDiscoveryUpdateItem';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
@@ -32,7 +32,7 @@ class RealtimeDiscoveryUpdateBatcher extends Stream.Transform {
   }
 
   _transform(
-    chunk: TradePrice | AlpacaHalt | AlpacaLULD | RealtimeUpdateChunk,
+    chunk: TradePrice | AlpacaHalt | AlpacaLULD | RealtimeDiscoveryUpdateChunk,
     encoding: BufferEncoding,
     callback: Stream.TransformCallback): void {
     /** not empty */

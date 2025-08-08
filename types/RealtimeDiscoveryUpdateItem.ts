@@ -21,7 +21,7 @@ export type RealtimeDiscoveryUpdateItem = {
   trending?: boolean;                     // This is normal trending
 }
 
-export type RealtimeUpdateChunk = {
+export type RealtimeDiscoveryUpdateChunk = {
   type: 'uvol' | 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount' | 'gap' | 'news' | 'trending' | 'vwap_slope';
   symbol: string;
   timeframe: string;
