@@ -9,7 +9,7 @@ import TradePrice = require("./TradePrice");
 import AlpacaLULD = require('./AlpacaLULD');
 import AlpacaHalt = require('./AlpacaHalt');
 import { TFObject } from "./TFObject";
-import { RealtimeUpdateChunk } from './RealtimeUpdateItem';
+import { RealtimeUpdateChunk } from './RealtimeDiscoveryUpdateItem';
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
 import { SecurityAggItem } from './SecurityAggItem';

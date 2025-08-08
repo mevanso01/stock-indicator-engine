@@ -1,12 +1,12 @@
 import * as Stream from 'stream';
-import { RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
+import { RealtimeDiscoveryUpdateItem } from '../types/RealtimeDiscoveryUpdateItem';
 
 class RealtimeDiscoveryUpdateCompressor extends Stream.Transform {
   constructor() {
     super({ objectMode: true });
   }
 
-  compressItem(item: RealtimeUpdateItem) {
+  compressItem(item: RealtimeDiscoveryUpdateItem) {
     return [
       item.symbol,
       item.price,
@@ -31,7 +31,7 @@ class RealtimeDiscoveryUpdateCompressor extends Stream.Transform {
 
   // eslint-disable-next-line @typescript-eslint/ban-types
   _transform(chunk, encoding, done: Function) {
-    const batch: Array<RealtimeUpdateItem> = chunk;
+    const batch: Array<RealtimeDiscoveryUpdateItem> = chunk;
 
     const compressed = batch.map(item => this.compressItem(item));
 

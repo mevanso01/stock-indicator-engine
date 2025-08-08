@@ -1,4 +1,4 @@
-export type RealtimeUpdateItem = {
+export type RealtimeDiscoveryUpdateItem = {
   symbol: string;
   price?: number;
   price_dist?: Array<Array<number>>;

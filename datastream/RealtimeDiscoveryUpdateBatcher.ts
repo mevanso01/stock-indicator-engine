@@ -3,14 +3,14 @@ import SecurityDatastore = require('../app-worker/SecurityDatastore');
 import TradePrice = require('../types/TradePrice');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import AlpacaLULD = require('../types/AlpacaLULD');
-import { RealtimeUpdateChunk, RealtimeUpdateItem } from '../types/RealtimeUpdateItem';
+import { RealtimeUpdateChunk, RealtimeDiscoveryUpdateItem } from '../types/RealtimeDiscoveryUpdateItem';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
 class RealtimeDiscoveryUpdateBatcher extends Stream.Transform {
   _config;
   securityDatastore: SecurityDatastore;
-  buffer: Map<string, RealtimeUpdateItem>;
+  buffer: Map<string, RealtimeDiscoveryUpdateItem>;
 
   constructor(config: any) {
     super({ objectMode: true });
@@ -22,7 +22,7 @@ class RealtimeDiscoveryUpdateBatcher extends Stream.Transform {
     setInterval(() => this.flushBuffer(), this._config.get('realtimeEmitFrequency'));
   }
 
-  getUpdateItem(symbol: string): RealtimeUpdateItem {
+  getUpdateItem(symbol: string): RealtimeDiscoveryUpdateItem {
     if (!this.buffer.has(symbol)) {
       this.buffer.set(symbol, {
         symbol
@@ -105,11 +105,11 @@ class RealtimeDiscoveryUpdateBatcher extends Stream.Transform {
   }
 
   flushBuffer() {
-    const batch: Array<RealtimeUpdateItem> = [];
+    const batch: Array<RealtimeDiscoveryUpdateItem> = [];
     const iterator = this.buffer.values();
     let record = iterator.next();
     while (!record.done) {
-      const updateItem: RealtimeUpdateItem = record.value;
+      const updateItem: RealtimeDiscoveryUpdateItem = record.value;
       const security = this.securityDatastore.getSecurity(updateItem.symbol);
       if (security) {
         if (updateItem.price) {
