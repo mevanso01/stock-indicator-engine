@@ -10,6 +10,7 @@ import AlpacaLULD = require('./AlpacaLULD');
 import AlpacaHalt = require('./AlpacaHalt');
 import { TFObject } from "./TFObject";
 import { RealtimeDiscoveryUpdateChunk } from './RealtimeDiscoveryUpdateItem';
+import { RealtimeAlertUpdateChunk } from './RealtimeAlertUpdateItem';
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
 import { SecurityAggItem } from './SecurityAggItem';
@@ -384,6 +385,20 @@ class Security {
       value = parseFloat((value || 0).toFixed(2));
     }
     if (value !== this._uVol[timeframe]) {
+      if (timeframe === '1d') {
+        const realtimeAlertUpdate: RealtimeAlertUpdateChunk = {
+          type: "uvol",
+          symbol: this.symbol,
+          timeframe,
+          value: {
+            prev_uv: this._uVol[timeframe],
+            uv: value
+          }
+        }
+        const rtAlertStream: Stream.Transform = DI_container.get(DI_TOKENS.rtAlertStream);
+        rtAlertStream.push(realtimeAlertUpdate);
+      }
+
       this._uVol[timeframe] = value;
 
       const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {

@@ -51,6 +51,8 @@ import TradePriceFilter = require('../datastream/TradePriceFilter');
 import MissingSymbolSupplier = require('../datastream/MissingSymbolSupplier');
 import RealtimeDiscoveryUpdateBatcher from '../datastream/RealtimeDiscoveryUpdateBatcher';
 import RealtimeDiscoveryUpdateCompressor from '../datastream/RealtimeDiscoveryUpdateCompressor';
+import RealtimeAlertUpdateBatcher from '../datastream/RealtimeAlertUpdateBatcher';
+import RealtimeAlertUpdateCompressor from '../datastream/RealtimeAlertUpdateCompressor';
 import HaltLULDParser = require('../datastream/HaltLULDParser');
 
 import { getMinuteOffsetESTBased } from '../utils/Helper';
@@ -91,6 +93,7 @@ class Server {
   agStream: Stream.Transform; // Process AM(Aggregate) event 
   priceStream: Stream.Transform;
   rtStream: Stream.Transform;
+  rtAlertStream: Stream.Transform;
   haltLULDStream: Stream.Transform;   // Process Alpaca Halt | LULD events
 
   polygonClient: Polygon;
@@ -119,6 +122,10 @@ class Server {
     // Register rtStream in container
     this.rtStream = new Stream.Transform({ objectMode: true });
     DI_container.bind(DI_TOKENS.rtStream).toConstant(this.rtStream);
+
+    // Register rtAlertStream in container
+    this.rtAlertStream = new Stream.Transform({ objectMode: true });
+    DI_container.bind(DI_TOKENS.rtAlertStream).toConstant(this.rtAlertStream);
 
     // Register DiscoveryRedisUpdater in container
     const discoveryRedisUpdater = new DiscoveryRedisUpdater();
@@ -440,6 +447,20 @@ class Server {
       let updates;
       while ((updates = rtUpdateCompressor.read()) != null) {
         this.redisMessageQueue.publishRealtimeDiscovery(updates);
+      }
+    })
+
+    // Alert Realtime update handling
+    const rtAlertUpdateBatcher = new RealtimeAlertUpdateBatcher(config);
+    const rtAlertUpdateCompressor = new RealtimeAlertUpdateCompressor();
+    this.rtAlertStream
+      .pipe(rtAlertUpdateBatcher)
+      .pipe(rtAlertUpdateCompressor);
+
+    rtAlertUpdateCompressor.on('readable', () => {
+      let updates;
+      while ((updates = rtAlertUpdateCompressor.read()) != null) {
+        this.redisMessageQueue.publishRealtimeAlertData(updates);
       }
     })
 

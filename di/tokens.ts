@@ -13,6 +13,7 @@ export const TOKENS = {
   datastore: token<SecurityDatastore>('datastore'),
   symbolAllocator: token<SymbolAllocator>('symbolAllocator'),
   rtStream: token<Stream.Transform>('rtStream'),
+  rtAlertStream: token<Stream.Transform>('rtAlertStream'),
   redisServiceClient: token<RedisServiceClient>('redisServiceClient'),
   redisMessageQueue: token<MasterRedisMessageQueue | WorkerRedisMessageQueue>('redisMessageQueue'),
   discoveryRedisClient: token<DiscoveryRedisClient>('discoveryRedisClient'),
