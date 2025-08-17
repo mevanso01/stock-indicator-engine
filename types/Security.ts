@@ -613,6 +613,21 @@ class Security {
   }
   VWAP_DISTTF(timeframe: string, value: any) {
     if (value != this._VWAP_DIST[timeframe]) {
+      if (timeframe === '1d' && this.volAggHistory[timeframe].length) {
+        const realtimeAlertUpdate: RealtimeAlertUpdateChunk = {
+          type: "vwap_dist",
+          symbol: this.symbol,
+          timeframe,
+          value: {
+            prev_vwap_dist: this._VWAP_DIST[timeframe],
+            vwap_dist: value,
+            vwap: this.volAggHistory[timeframe][0].vw
+          }
+        }
+        const rtAlertStream: Stream.Transform = DI_container.get(DI_TOKENS.rtAlertStream);
+        rtAlertStream.push(realtimeAlertUpdate);
+      }
+
       this._VWAP_DIST[timeframe] = value;
       const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "vwap_dist",

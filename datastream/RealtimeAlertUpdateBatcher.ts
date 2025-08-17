@@ -46,6 +46,17 @@ class RealtimeAlertUpdateBatcher extends Stream.Transform {
         uv: chunk.value.uv
       });
     } else if (chunk.type === 'vwap_dist') {
+      if (!updateItem.vwap_dist) {
+        updateItem.vwap_dist = {};
+      }
+      if (!updateItem.vwap_dist[chunk.timeframe]) {
+        updateItem.vwap_dist[chunk.timeframe] = [];
+      }
+      updateItem.vwap_dist[chunk.timeframe].push({
+        prev_vwap_dist: chunk.value.prev_vwap_dist,
+        vwap_dist: chunk.value.vwap_dist,
+        vwap: chunk.value.vwap
+      })
     }
 
     callback();
