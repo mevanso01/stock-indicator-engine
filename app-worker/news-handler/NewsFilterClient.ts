@@ -25,8 +25,7 @@ export default class NewsFilterClient extends NewsClient {
       "usDod",
       "usFda",
       "usEconomicIndicators",
-      "analystUpgrades",
-      "globenewswire"
+      "analystUpgrades"
     ]
   }
 

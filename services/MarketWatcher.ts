@@ -18,7 +18,7 @@ class MarketWatcher extends EventEmitter {
     // Make Request every 5 mins to see if market is open
     setInterval(async () => {
       try {
-        this.checkMarket()
+        await this.checkMarket()
       } catch (e) {
         console.error('Failed to watch market status:', e)
       }
