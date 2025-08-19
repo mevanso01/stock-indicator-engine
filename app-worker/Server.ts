@@ -20,7 +20,7 @@ import SiccodeFetcher = require('./SiccodeFetcher');
 import IndicesFetcher = require('./IndicesFetcher');
 import SnapShotFetcher = require('./SnapShotFetcher');
 import TrendingFetcher = require('./TrendingFetcher');
-import NewsFetcher = require('./NewsFetcher');
+import NewsHandler from './news-handler';
 import UVCalculator = require('./UVCalculator');
 
 import config = require('../config/Config');
@@ -33,7 +33,6 @@ import AlpacaLULD = require('../types/AlpacaLULD');
 import AlpacaHalt = require('../types/AlpacaHalt');
 import { UVCommand, UVResult } from '../types/UVCalcMsg';
 
-import NewsFilterClient from './NewsFilterClient';
 import DiscoveryRedisUpdater from './DiscoveryRedisUpdater';
 import RedisMessageQueue from './redis-message-queue';
 import RedisServiceClient from '../services/RedisServiceClient';
@@ -82,8 +81,7 @@ class Server {
   aggFilter: AggFilter;
   priceFilter: TradePriceFilter;
   closePriceFetcher: ClosePriceFetcher;
-  newsFetcher: NewsFetcher;
-  newsFilterClient: NewsFilterClient;
+  newsHandler: NewsHandler;
   UV: UVCalculator;
   UVCalcProcesss: Array<ChildProcess> = [];
 
@@ -134,8 +132,9 @@ class Server {
     this.redisMessageQueue = new RedisMessageQueue();
     DI_container.bind(DI_TOKENS.redisMessageQueue).toConstant(this.redisMessageQueue);
 
-    this.newsFilterClient = new NewsFilterClient(this.securityDatastore);
-    this.newsFilterClient.connect();
+    this.newsHandler = new NewsHandler();
+    // this.newsHandler.addNewsClient(new NewsFilterClient(config));
+    // this.newsHandler.addNewsClient(new TiingoClient(config));
 
     this.siccodeMap = new SiccodeMap();
 
@@ -426,7 +425,6 @@ class Server {
     this.indicesFetcher = new IndicesFetcher(this.securityDatastore);
     this.yearHighLowFetcher = new YearHighLowFetcher(this.securityDatastore);
     this.closePriceFetcher = new ClosePriceFetcher(this.securityDatastore);
-    this.newsFetcher = new NewsFetcher(this.securityDatastore, config);
 
 
     // Discovery Realtime update handling
@@ -502,7 +500,7 @@ class Server {
       await this.indicesFetcher.fetchAll()
       await this.yearHighLowFetcher.fetchAll()
       await this.closePriceFetcher.fetchAll()
-      await this.newsFetcher.fetchAll()
+      await this.newsHandler.fetchAll()
       this.snapShotFetcher.fetchAll()
     } catch (e) {
       console.info('Daily Reset Failed', e)
@@ -532,7 +530,8 @@ class Server {
     await this.indicesFetcher.fetchAll()
     await this.yearHighLowFetcher.fetchAll()
     await this.closePriceFetcher.fetchAll()
-    await this.newsFetcher.fetchAll()
+    await this.newsHandler.fetchAll()
+    this.newsHandler.configureLiveFetch()
 
     await this.UV.allWeekMonthly();
 
