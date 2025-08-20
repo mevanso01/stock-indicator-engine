@@ -215,7 +215,13 @@ const config = convict({
     format: Number,
     default: 0,
     env: "WORKER_ID"
-  }
+  },
+  tiingoFetchFrequency: {
+    doc: "Tiingo fetcher frequency in milli-seconds",
+    format: Number,
+    default: 3 * 1000,
+    env: "TIINGO_FETCH_FREQUENCY"
+  },
 });
 
 config.loadFile("./config/defaults/symbols.json");
