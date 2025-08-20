@@ -444,6 +444,7 @@ class Server {
     rtUpdateCompressor.on('readable', () => {
       let updates;
       while ((updates = rtUpdateCompressor.read()) != null) {
+        console.log("=====", "RealtimeAlert", updates?.length);
         this.redisMessageQueue.publishRealtimeDiscovery(updates);
       }
     })
