@@ -9,8 +9,8 @@ class RealtimeAlertUpdateCompressor extends Stream.Transform {
   compressItem(item: RealtimeAlertUpdateItem) {
     return [
       item.symbol,
-      item.vwap_dist || null,
-      item.uvol || null,
+      item.vwap_dist?.['1d'] || null,
+      item.uvol?.['1d'] || null,
     ]
   }
 

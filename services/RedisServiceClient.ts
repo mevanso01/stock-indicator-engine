@@ -105,14 +105,14 @@ class RedisServiceClient {
       if (this.hasSubscriber) {
         this.subscriber = this.cluster.duplicate();
 
-        this.subscriber.on('error', err => {
+        this.subscriber.on('error', async err => {
           console.log(this.constructor.name, 'Redis Event Subscriber Error', err)
-          this.unsubscribeHandlers();
+          await this.unsubscribeHandlers();
           this.reconnect();
         })
-        this.subscriber.on('end', () => {
+        this.subscriber.on('end', async () => {
           console.log(this.constructor.name, 'Redis Event Subscriber End')
-          this.unsubscribeHandlers();
+          await this.unsubscribeHandlers();
           this.reconnect();
         })
         this.subscriber.on('connect', () => {
@@ -144,11 +144,12 @@ class RedisServiceClient {
       console.log(this.constructor.name, 'Redis Connected!');
 
       if (this.hasSubscriber) {
-        this.unsubscribeHandlers();
+        await this.unsubscribeHandlers();
+
         for (const channel in this.callbacks) {
           const item = this.callbacks[channel];
           if (Array.isArray(item) && item.length) {
-            this.subscriber.subscribe(channel, this.subscribeHandlers[channel]);
+            await this.subscriber.subscribe(channel, this.subscribeHandlers[channel]);
           }
         }
       }
@@ -167,11 +168,15 @@ class RedisServiceClient {
     }, RECONNECT_INTERVAL);
   }
 
-  unsubscribeHandlers() {
+  async unsubscribeHandlers() {
     for (const channel in this.callbacks) {
       const item = this.callbacks[channel];
       if (Array.isArray(item) && item.length) {
-        this.subscriber.unsubscribe(channel);
+        try {
+          await this.subscriber.unsubscribe(channel);
+        } catch (e) {
+          console.log(this.constructor.name, 'unsubscribeHandlers Error', e);
+        }
       }
     }
   }
