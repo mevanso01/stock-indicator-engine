@@ -21,7 +21,6 @@ class RedisMessageQueue {
     }
     try {
       await this.redisServiceClient.cluster.publish(_CHANNEL_REALTIME_DISCOVERY, JSON.stringify(payload));
-      console.log("=====", "RealtimeAlert Sent", payload?.length);
     } catch (e) {
       console.log(this.constructor.name, 'Error publishRealtimeDiscovery', e)
     }
