@@ -1,4 +1,4 @@
-export type RealtimeUpdateItem = {
+export type RealtimeDiscoveryUpdateItem = {
   symbol: string;
   price?: number;
   price_dist?: Array<Array<number>>;
@@ -21,7 +21,7 @@ export type RealtimeUpdateItem = {
   trending?: boolean;                     // This is normal trending
 }
 
-export type RealtimeUpdateChunk = {
+export type RealtimeDiscoveryUpdateChunk = {
   type: 'uvol' | 'squeeze' | 'trend' | 'atr' | 'vwap_dist' | 'momentum' | 'moneyflow' | 'realvol' | 'tradecount' | 'gap' | 'news' | 'trending' | 'vwap_slope';
   symbol: string;
   timeframe: string;

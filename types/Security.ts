@@ -9,7 +9,8 @@ import TradePrice = require("./TradePrice");
 import AlpacaLULD = require('./AlpacaLULD');
 import AlpacaHalt = require('./AlpacaHalt');
 import { TFObject } from "./TFObject";
-import { RealtimeUpdateChunk } from './RealtimeUpdateItem';
+import { RealtimeDiscoveryUpdateChunk } from './RealtimeDiscoveryUpdateItem';
+import { RealtimeAlertUpdateChunk } from './RealtimeAlertUpdateItem';
 import { SecurityPriceHistoryItem } from "./SecurityPriceHistoryItem";
 import { SecurityVolAggItem } from "./SecurityVolAggItem";
 import { SecurityAggItem } from './SecurityAggItem';
@@ -158,7 +159,7 @@ class Security {
   set isTrending(value: boolean) {
     if (value != this._isTrending) {
       this._isTrending = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "trending",
         symbol: this.symbol,
         timeframe: null,
@@ -177,7 +178,7 @@ class Security {
   set lastNewsAt(value: string) {
     if (value !== this._lastNewsAt) {
       this._lastNewsAt = value || "";
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "news",
         symbol: this.symbol,
         timeframe: null,
@@ -292,7 +293,7 @@ class Security {
   momentumTF(timeframe: string, value: number) {
     if (value !== this._momentum[timeframe]) {
       this._momentum[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "momentum",
         symbol: this.symbol,
         timeframe,
@@ -333,7 +334,7 @@ class Security {
   moneyFlowTF(timeframe: string, value: Array<number>) {
     if (JSON.stringify(value) !== JSON.stringify(this._moneyFlow[timeframe])) {
       this._moneyFlow[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "moneyflow",
         symbol: this.symbol,
         timeframe,
@@ -358,7 +359,7 @@ class Security {
   realVolTF(timeframe: string, value: Array<number>) {
     if (JSON.stringify(value) !== JSON.stringify(this._realVol[timeframe])) {
       this._realVol[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "realvol",
         symbol: this.symbol,
         timeframe,
@@ -384,9 +385,23 @@ class Security {
       value = parseFloat((value || 0).toFixed(2));
     }
     if (value !== this._uVol[timeframe]) {
+      if (timeframe === '1d') {
+        const realtimeAlertUpdate: RealtimeAlertUpdateChunk = {
+          type: "uvol",
+          symbol: this.symbol,
+          timeframe,
+          value: {
+            prev_uv: this._uVol[timeframe],
+            uv: value
+          }
+        }
+        const rtAlertStream: Stream.Transform = DI_container.get(DI_TOKENS.rtAlertStream);
+        rtAlertStream.push(realtimeAlertUpdate);
+      }
+
       this._uVol[timeframe] = value;
 
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "uvol",
         symbol: this.symbol,
         timeframe,
@@ -440,7 +455,7 @@ class Security {
       this._gap = value;
       const formattedValue = parseFloat((value || 0).toFixed(2));
 
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "gap",
         symbol: this.symbol,
         timeframe: null,
@@ -489,7 +504,7 @@ class Security {
   squeezeTF(timeframe: string, value: any) {
     if (value != this._squeeze[timeframe]) {
       this._squeeze[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "squeeze",
         symbol: this.symbol,
         timeframe,
@@ -514,7 +529,7 @@ class Security {
   trendTF(timeframe: string, value: Array<any>) {
     if (JSON.stringify(value) != JSON.stringify(this._trend[timeframe])) {
       this._trend[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "trend",
         symbol: this.symbol,
         timeframe,
@@ -552,7 +567,7 @@ class Security {
   atrDistTF(timeframe: string, value: any) {
     if (value != this._atrDist[timeframe]) {
       this._atrDist[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "atr",
         symbol: this.symbol,
         timeframe,
@@ -598,8 +613,23 @@ class Security {
   }
   VWAP_DISTTF(timeframe: string, value: any) {
     if (value != this._VWAP_DIST[timeframe]) {
+      if (timeframe === '1d' && this.volAggHistory[timeframe].length) {
+        const realtimeAlertUpdate: RealtimeAlertUpdateChunk = {
+          type: "vwap_dist",
+          symbol: this.symbol,
+          timeframe,
+          value: {
+            prev_vwap_dist: this._VWAP_DIST[timeframe],
+            vwap_dist: value,
+            vwap: this.volAggHistory[timeframe][0].vw
+          }
+        }
+        const rtAlertStream: Stream.Transform = DI_container.get(DI_TOKENS.rtAlertStream);
+        rtAlertStream.push(realtimeAlertUpdate);
+      }
+
       this._VWAP_DIST[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "vwap_dist",
         symbol: this.symbol,
         timeframe,
@@ -625,7 +655,7 @@ class Security {
     if (JSON.stringify(value) != JSON.stringify(this._VWAP_SLOPE[timeframe])) {
       this._VWAP_SLOPE[timeframe] = value;
 
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "vwap_slope",
         symbol: this.symbol,
         timeframe,
@@ -650,7 +680,7 @@ class Security {
   tradeCountTF(timeframe: string, value: Array<number>) {
     if (JSON.stringify(value) != JSON.stringify(this._tradeCount[timeframe])) {
       this._tradeCount[timeframe] = value;
-      const realtimeUpdate: RealtimeUpdateChunk = {
+      const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "tradecount",
         symbol: this.symbol,
         timeframe,
