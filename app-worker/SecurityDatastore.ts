@@ -193,7 +193,7 @@ class SecurityDatastore {
     if (!security) {
       return null;
     }
-    return security.lastNewsAt || "";
+    return security.lastNewsAt || null;
   }
 
   addMonthlyBaseData(key: string, data: Array<any>) {

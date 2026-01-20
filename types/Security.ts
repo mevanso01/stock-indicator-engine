@@ -43,7 +43,7 @@ class Security {
   indices: Array<string>;
   private _lastTrendingAt: Date;
   private _isTrending: boolean;
-  private _lastNewsAt: string;
+  private _lastNewsAt: number;
   private _gapFilled: boolean;
   private _gap: number;
 
@@ -172,12 +172,12 @@ class Security {
     }
   }
 
-  get lastNewsAt(): string {
+  get lastNewsAt(): number {
     return this._lastNewsAt;
   }
-  set lastNewsAt(value: string) {
+  set lastNewsAt(value: number) {
     if (value !== this._lastNewsAt) {
-      this._lastNewsAt = value || "";
+      this._lastNewsAt = value || null;
       const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "news",
         symbol: this.symbol,

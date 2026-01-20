@@ -6,7 +6,7 @@ type NewsType = typeof NewsTypeTiingo | typeof NewsTypeNewsFilter;
 type NewsArticle = {
   type: NewsType;
   id: number | string;
-  publishedAt: string;
+  publishedAt: number;
   title: string;
   url: string;
   description: string;

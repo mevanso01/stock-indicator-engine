@@ -54,7 +54,7 @@ export default class TiingoClient extends NewsClient {
             .map(({ id, tickers, publishedDate, source }) => {
               return {
                 symbols: tickers.map(ticker => ticker.toUpperCase()),
-                publishedAt: publishedDate
+                publishedAt: Date.parse(publishedDate)
               } as NewsItem
             });
 
@@ -134,7 +134,7 @@ export default class TiingoClient extends NewsClient {
                 if (Array.isArray(tickers) && tickers.length > 0) {
                   filteredResult.push({
                     symbols: tickers.map(ticker => ticker.toUpperCase()),
-                    publishedAt: publishedDate
+                    publishedAt: Date.parse(publishedDate)
                   } as NewsItem)
                 }
               }

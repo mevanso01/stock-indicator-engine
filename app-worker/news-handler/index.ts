@@ -110,7 +110,7 @@ class NewsHandler {
 
 export type NewsItem = {
   symbols: Array<string>;
-  publishedAt: string
+  publishedAt: number
 }
 
 export default NewsHandler;
