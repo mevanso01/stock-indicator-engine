@@ -97,7 +97,7 @@ export default class NewsFilterClient extends NewsClient {
           if (this.sourceList.includes(source?.id)) {
             filteredResult.push({
               symbols,
-              publishedAt
+              publishedAt: Date.parse(publishedAt)
             } as NewsItem);
           }
         }
@@ -129,7 +129,7 @@ export default class NewsFilterClient extends NewsClient {
           if (this.sourceList.includes(source?.id)) {
             filteredResult.push({
               symbols,
-              publishedAt
+              publishedAt: Date.parse(publishedAt)
             } as NewsItem);
           }
         }
