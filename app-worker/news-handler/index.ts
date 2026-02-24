@@ -78,14 +78,46 @@ class NewsHandler {
   }
 
   configureLiveFetch() {
-    const socket = io.connect(NEWS_DATASOURCE);
+    const socket = io.connect(NEWS_DATASOURCE, {
+      transports: ['websocket'],
+      timeout: 30000,
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      randomizationFactor: 0.5,
+    });
 
     socket.on('connect', async () => {
+      console.log('[NewsHandler] Socket connected to', NEWS_DATASOURCE, 'id:', socket.id);
       socket.emit('auth', NEWS_SOCKET_AUTH_KEY);
 
       await Bluebird.delay(3000);
 
       socket.emit('live_subscribe');
+    });
+
+    socket.on('disconnect', (reason: string) => {
+      console.log('[NewsHandler] Socket disconnected from', NEWS_DATASOURCE, 'reason:', reason);
+    });
+
+    socket.on('connect_error', (err: Error) => {
+      console.error('[NewsHandler] Socket connect error to', NEWS_DATASOURCE, err.message, err);
+    });
+
+    socket.on('error', (err: Error) => {
+      console.error('[NewsHandler] Socket error', err.message, err);
+    });
+
+    socket.io.on('reconnect_attempt', (attempt: number) => {
+      console.log('[NewsHandler] Reconnect attempt', attempt, 'to', NEWS_DATASOURCE);
+    });
+
+    socket.io.on('reconnect', () => {
+      console.log('[NewsHandler] Reconnected to', NEWS_DATASOURCE, 'id:', socket.id);
+    });
+
+    socket.io.on('reconnect_failed', () => {
+      console.error('[NewsHandler] Reconnect failed after max attempts to', NEWS_DATASOURCE);
     });
 
     socket.on('live-news', (data: NewsArticle[]) => {
