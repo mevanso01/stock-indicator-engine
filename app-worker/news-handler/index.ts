@@ -54,6 +54,7 @@ class NewsHandler {
   }
 
   async fetchAll() {
+    console.log(this.constructor.name, "Fetching news all last timestamp data...");
     try {
       const url = NEWS_DATASOURCE + '/api/last-ts';
       const response = await fetch(url);
@@ -75,9 +76,12 @@ class NewsHandler {
     } catch (e) {
       console.log(this.constructor.name, "Error fetchAll", e);
     }
+    console.log(this.constructor.name, "Fetching news all last timestamp done");
   }
 
   configureLiveFetch() {
+    console.log(this.constructor.name, "News livefetch triggered...");
+
     const socket = io.connect(NEWS_DATASOURCE, {
       transports: ['websocket'],
       timeout: 30000,
@@ -137,6 +141,8 @@ class NewsHandler {
         }
       }
     });
+
+    console.log(this.constructor.name, "News livefetch configured.");
   }
 }
 

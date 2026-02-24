@@ -109,6 +109,8 @@ class YearHighLowFetcher {
   }
 
   async fetchAll() {
+    console.log(this.constructor.name, "Fetching Year High/Low data...");
+
     const symbols = []
     this._securityDatastore.forEach((s: Security) => {
       if (this.isValid(s.symbol)) { // Process only asccii
@@ -141,7 +143,9 @@ class YearHighLowFetcher {
     }, {
       concurrency: 5
     })
+    console.log(this.constructor.name, "Fetching Year High/Low data done");
 
+    console.log(this.constructor.name, "Fetching float data...");
     const floatUrl = `https://financialmodelingprep.com/api/v4/shares_float/all?apikey=${FMP_API_KEY}`;
     try {
       const response = await rp(floatUrl);
@@ -163,6 +167,7 @@ class YearHighLowFetcher {
     } catch (e) {
       console.error('Error YearHighLowFetcher fetchAll shared_float', floatUrl, e)
     }
+    console.log(this.constructor.name, "Fetching float data done");
   }
 }
 

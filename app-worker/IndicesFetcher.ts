@@ -42,8 +42,10 @@ class IndicesFetcher {
   }
 
   async fetchAll() {
+    console.log(this.constructor.name, "Fetching indices data...");
     await this.fetch('dow')
     await this.fetch('spy')
+    console.log(this.constructor.name, "Fetching indices done");
   }
 }
 

@@ -28,6 +28,7 @@ class ClosePriceFetcher {
     }
 
     async fetchAll() {
+        console.info('ClosePriceFetcher.all - triggered')
         const symbols = []
         this._securityDatastore.forEach((security: Security) => {
             symbols.push(security.symbol)
