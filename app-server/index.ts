@@ -21,7 +21,8 @@ function initServer() {
     cors: {
       origin: [...WEBAPP_SOURCE.split(","), "http://localhost:3000"],
       methods: "*"
-    }
+    },
+    transports: ['websocket']
   });
 
   const corsOptions = {

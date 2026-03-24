@@ -26,11 +26,12 @@ export default class Polygon extends EventEmitter {
 		console.log('Polygon class initialized..')
 		console.info('Shared URL:', SHARED_DATA_SOURCE)
 		this.socket = io(SHARED_DATA_SOURCE, {
+			transports: ['websocket'],
+			timeout: 30000,
 			reconnection: true,
-			transports: ['websocket', 'polling'],
-			upgrade: true,
 			reconnectionDelay: 1000,
-			forceNew: true
+			reconnectionDelayMax: 5000,
+			randomizationFactor: 0.5,
 		})
 		this.socket.on('connect', () => {
 			this.status = 'success'
