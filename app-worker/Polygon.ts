@@ -27,7 +27,6 @@ export default class Polygon extends EventEmitter {
 		console.info('Shared URL:', SHARED_DATA_SOURCE)
 		this.socket = io(SHARED_DATA_SOURCE, {
 			transports: ['websocket'],
-			timeout: 30000,
 			reconnection: true,
 			reconnectionDelay: 1000,
 			reconnectionDelayMax: 5000,
@@ -48,7 +47,6 @@ export default class Polygon extends EventEmitter {
 			}, 3000);
 		})
 		this.socket.on('connect_error', (e) => {
-			this.socket.io.opts.transports = ["polling", "websocket"];
 			this.status = 'error'
 			this.emit('Status', this.status);
 			console.info('Socket Error:', e)
