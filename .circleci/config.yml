@@ -3,7 +3,7 @@ jobs:
   buildAndDeploy:
     docker:
       # specify the version you desire here
-      - image: cimg/node:20.17.0
+      - image: cimg/node:24.15.0
       - image: cimg/python:3.7
 
     working_directory: ~/repo
@@ -11,11 +11,15 @@ jobs:
     steps:
       - checkout
 
-      - run: sudo apt update
-      - run: sudo apt install -y python3-pip
       - run:
-          name: Install awscli
-          command: sudo pip install awscli
+          name: Install AWS CLI
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y curl unzip
+            curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+            unzip -q /tmp/awscliv2.zip -d /tmp
+            sudo /tmp/aws/install --update
+            rm -rf /tmp/aws /tmp/awscliv2.zip
 
       # Download and cache dependencies
       - restore_cache:
