@@ -33,7 +33,6 @@
     "redis": "^4.6.13",
     "request": "^2.45.0",
     "request-promise": "^4.2.2",
-    "segfault-handler": "^1.3.0",
     "socket.io": "^4.2.0",
     "socket.io-client": "^4.8.1",
     "stocktwits": "0.0.4",
