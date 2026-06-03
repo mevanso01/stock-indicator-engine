@@ -120,6 +120,36 @@ export function getCurrentTimeframeStartingPoint(timeframe: string, tfStartedAt,
 }
 
 /**
+ * Returns a timepoint value for the given timeframe and timestamp (milliseconds).
+ *
+ * Rules:
+ *  - '1mo' : month number, 1 (Jan) ~ 12 (Dec)
+ *  - '1w'  : ISO week number of the year, 1 ~ 53
+ *  - '1d'  : day-of-month, 1 ~ 31
+ *  - others: number of completed intervals elapsed since 04:00 AM ET
+ *            e.g. for '15m': 04:05 AM → 0, 04:15 AM → 1
+ */
+export function getTimepointForTimeframe(timeframe: string, timestamp: number): number {
+  const m = moment(timestamp).tz('America/New_York');
+
+  if (timeframe === '1mo') {
+    return m.month() + 1;
+  }
+  if (timeframe === '1w') {
+    return m.isoWeek();
+  }
+  if (timeframe === '1d') {
+    return m.date();
+  }
+
+  const dayStartMinutes = 4 * 60; // 04:00 AM ET in minutes-from-midnight
+  const currentMinutes = m.hours() * 60 + m.minutes();
+  const intervalMinutes = getMinutesForTimeframe(timeframe);
+  if (!intervalMinutes) return 0;
+  return Math.floor((currentMinutes - dayStartMinutes) / intervalMinutes);
+}
+
+/**
  * Calculates VWap slope value
  * It first calculates artan value of dvw/dt,
  * and then transform value to -10 ~ 10 range
