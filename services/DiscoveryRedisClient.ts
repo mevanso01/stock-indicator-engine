@@ -99,6 +99,42 @@ class DiscoveryRedisClient {
     }
     this.buffer[symbol][field] = JSON.stringify(data);
   }
+
+  async getSymbolData(symbol: string, field?: string): Promise<Record<string, any> | null> {
+    if (!this.connected) {
+      return null;
+    }
+    try {
+      const key = `sym-${symbol}`;
+      if (field) {
+        const raw = await this.client.hGet(key, field);
+        if (raw == null) {
+          return null;
+        }
+        try {
+          return { [field]: JSON.parse(raw) };
+        } catch (e) {
+          return { [field]: raw };
+        }
+      }
+      const raw = await this.client.hGetAll(key);
+      if (!raw || Object.keys(raw).length === 0) {
+        return null;
+      }
+      const parsed: Record<string, any> = {};
+      for (const f of Object.keys(raw)) {
+        try {
+          parsed[f] = JSON.parse(raw[f]);
+        } catch (e) {
+          parsed[f] = raw[f];
+        }
+      }
+      return parsed;
+    } catch (e) {
+      console.log(this.constructor.name, 'getSymbolData Error:', symbol, e);
+      return null;
+    }
+  }
 }
 
 export default DiscoveryRedisClient;

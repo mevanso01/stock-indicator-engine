@@ -1280,19 +1280,26 @@ class Security {
         // This case for old data for when "lht" was used for both lastHaltAt and TradeCount last high at for pre month data
         this.lastHaltAt = symbolData.lht;
       }
-      // Restore persisted trend so the previous timepoint's result is available immediately on startup.
-      // getTrend serialises as ['15m','30m','1h','2h','4h','1d','1w','1mo','1m','5m','3m'];
-      // the last three ('1m','5m','3m') are aliases for '15m', so only the first 8 are unique.
-      if (Array.isArray(symbolData?.st)) {
+    } catch (e) {
+      console.log(this.constructor.name, 'fetchRedisData Error:', e);
+    }
+
+    // Restore persisted trend so the previous timepoint's result is available immediately on startup.
+    // getTrend serialises as ['15m','30m','1h','2h','4h','1d','1w','1mo','1m','5m','3m'];
+    // the last three ('1m','5m','3m') are aliases for '15m', so only the first 8 are unique.
+    try {
+      const discoveryRedisClient = DI_container.get(DI_TOKENS.discoveryRedisClient);
+      const discoveryData = await discoveryRedisClient.getSymbolData(this.symbol, 'st');
+      if (Array.isArray(discoveryData?.st)) {
         const trendTimeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
-        symbolData.st.forEach((val: any, idx: number) => {
+        discoveryData.st.forEach((val: any, idx: number) => {
           if (idx < trendTimeframes.length && Array.isArray(val) && val.length > 0) {
             this._trend[trendTimeframes[idx]] = val;
           }
         });
       }
     } catch (e) {
-      console.log(this.constructor.name, 'fetchRedisData Error:', e);
+      console.log(this.constructor.name, 'fetchRedisData trend Error:', e);
     }
   }
 
