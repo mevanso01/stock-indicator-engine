@@ -36,6 +36,7 @@ import { UVCommand, UVResult } from '../types/UVCalcMsg';
 import DiscoveryRedisUpdater from './DiscoveryRedisUpdater';
 import RedisMessageQueue from './redis-message-queue';
 import RedisServiceClient from '../services/RedisServiceClient';
+import DiscoveryRedisClient from '../services/DiscoveryRedisClient';
 import marketWatcher from '../services/MarketWatcher';
 import SymbolAllocator from '../services/SymbolAllocator';
 
@@ -124,6 +125,11 @@ class Server {
     // Register rtAlertStream in container
     this.rtAlertStream = new Stream.Transform({ objectMode: true });
     DI_container.bind(DI_TOKENS.rtAlertStream).toConstant(this.rtAlertStream);
+
+    // Register DiscoveryRedisClient in container
+    const discoveryRedisClient = new DiscoveryRedisClient();
+    DI_container.bind(DI_TOKENS.discoveryRedisClient).toConstant(discoveryRedisClient);
+    discoveryRedisClient.init();
 
     // Register DiscoveryRedisUpdater in container
     const discoveryRedisUpdater = new DiscoveryRedisUpdater();

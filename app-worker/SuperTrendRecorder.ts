@@ -2,7 +2,7 @@ import { EventEmitter } from "stream";
 import * as z from "zebras";
 
 import ZebraExtended = require("../utils/ZebraExtended");
-import { checkInvokeCountForTimeframe } from '../utils/Helper';
+import { checkInvokeCountForTimeframe, getTimepointForTimeframe } from '../utils/Helper';
 import { SnapshotDataProcessResult, SnapshotFetchEvent, SnapshotFetchSubscriber, SnapshotFetchTimeframe } from "../types/SnapshotFetchSubscriber";
 
 const ze = new ZebraExtended();
@@ -20,6 +20,7 @@ class SuperTrendRecorder extends EventEmitter implements SnapshotFetchSubscriber
 
     let result = null;
     let pricePoint = null;
+    let timepoint = null;
 
     const atrPeriod = 10;
     const multiplier = 3.0;
@@ -99,6 +100,7 @@ class SuperTrendRecorder extends EventEmitter implements SnapshotFetchSubscriber
       } else {
         pricePoint = final_upperband[df.length - 1];
       }
+      timepoint = getTimepointForTimeframe(timeframe.val, df[df.length - 1]['t']);
 
       // For testing
       // let res = [];
@@ -127,7 +129,7 @@ class SuperTrendRecorder extends EventEmitter implements SnapshotFetchSubscriber
       data: {
         symbol,
         trend: [
-          result ? 1 : 0, pricePoint
+          result ? 1 : 0, pricePoint, timepoint
         ]
       }
     }

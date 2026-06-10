@@ -527,13 +527,26 @@ class Security {
     }
   }
   trendTF(timeframe: string, value: Array<any>) {
-    if (JSON.stringify(value) != JSON.stringify(this._trend[timeframe])) {
-      this._trend[timeframe] = value;
+    const stored = this._trend[timeframe];
+    const incomingTimepoint = value[2];
+    const storedTimepoint = stored && stored.length >= 3 ? stored[2] : undefined;
+
+    let newValue: Array<any>;
+    if (storedTimepoint !== undefined && incomingTimepoint === storedTimepoint) {
+      // Same timepoint: refresh result/pricePoint, keep existing timepoint and prevResult
+      newValue = [value[0], value[1], incomingTimepoint, stored[3] ?? null];
+    } else {
+      // New timepoint: promote current result to prevResult slot
+      newValue = [value[0], value[1], incomingTimepoint, stored && stored.length > 0 ? stored[0] : null];
+    }
+
+    if (JSON.stringify(newValue) != JSON.stringify(stored)) {
+      this._trend[timeframe] = newValue;
       const realtimeUpdate: RealtimeDiscoveryUpdateChunk = {
         type: "trend",
         symbol: this.symbol,
         timeframe,
-        value,
+        value: newValue,
       };
       const rtStream: Stream.Transform = DI_container.get(DI_TOKENS.rtStream);
       rtStream.push(realtimeUpdate);
@@ -890,7 +903,7 @@ class Security {
       '1w': 0,
       '1mo': 0
     };
-    this.trend = {
+    this._trend = {
       '1m': [],
       '3m': [],
       '5m': [],
@@ -1269,6 +1282,24 @@ class Security {
       }
     } catch (e) {
       console.log(this.constructor.name, 'fetchRedisData Error:', e);
+    }
+
+    // Restore persisted trend so the previous timepoint's result is available immediately on startup.
+    // getTrend serialises as ['15m','30m','1h','2h','4h','1d','1w','1mo','1m','5m','3m'];
+    // the last three ('1m','5m','3m') are aliases for '15m', so only the first 8 are unique.
+    try {
+      const discoveryRedisClient = DI_container.get(DI_TOKENS.discoveryRedisClient);
+      const discoveryData = await discoveryRedisClient.getSymbolData(this.symbol, 'st');
+      if (Array.isArray(discoveryData?.st)) {
+        const trendTimeframes = ['15m', '30m', '1h', '2h', '4h', '1d', '1w', '1mo'];
+        discoveryData.st.forEach((val: any, idx: number) => {
+          if (idx < trendTimeframes.length && Array.isArray(val) && val.length > 0) {
+            this._trend[trendTimeframes[idx]] = val;
+          }
+        });
+      }
+    } catch (e) {
+      console.log(this.constructor.name, 'fetchRedisData trend Error:', e);
     }
   }
 
