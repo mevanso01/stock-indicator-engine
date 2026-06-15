@@ -15,10 +15,18 @@ export function polygonRestUrl(path: string): string {
 }
 
 export function resolvePolygonRestUrl(url: string): string {
+  let resolved = url;
   for (const origin of POLYGON_API_ORIGINS) {
-    if (url.startsWith(origin)) {
-      return url.replace(origin, PROXY_ROUTER_BASE);
+    if (resolved.startsWith(origin)) {
+      resolved = resolved.replace(origin, PROXY_ROUTER_BASE);
+      break;
     }
   }
-  return url;
+  try {
+    const parsed = new URL(resolved);
+    parsed.searchParams.delete('apiKey');
+    return parsed.toString();
+  } catch {
+    return resolved;
+  }
 }

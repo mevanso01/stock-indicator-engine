@@ -3,9 +3,6 @@ import rp = require('request-promise');
 
 import { polygonRestHeaders, polygonRestUrl } from '../utils/PolygonRest';
 
-const POLYGON_API_KEY     = process.env.POLYGON_API_KEY;
-
-
 class MarketWatcher extends EventEmitter {
   marketOpen: boolean;
 
@@ -29,7 +26,7 @@ class MarketWatcher extends EventEmitter {
 
   async checkMarket() {
     const response = await rp({
-      uri: polygonRestUrl(`/v1/marketstatus/now?apiKey=${POLYGON_API_KEY}`),
+      uri: polygonRestUrl('/v1/marketstatus/now'),
       headers: polygonRestHeaders
     })
     const data = JSON.parse(response)
