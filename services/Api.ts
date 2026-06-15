@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 
 import createHttpAgent from '../utils/HttpAgent';
+import { polygonRestHeaders, polygonRestUrl } from '../utils/PolygonRest';
 
 const POLYGON_API_KEY = process.env.POLYGON_API_KEY;
 
@@ -8,8 +9,9 @@ const agent = createHttpAgent();
 
 export const getTickers = async (limit = 1000) => {
   try {
-    const res = await fetch(`https://api.polygon.io/v3/reference/tickers?market=stocks&active=true&sort=ticker&order=asc&limit=${limit}&apiKey=${POLYGON_API_KEY}`, {
-      agent
+    const res = await fetch(polygonRestUrl(`/v3/reference/tickers?market=stocks&active=true&sort=ticker&order=asc&limit=${limit}&apiKey=${POLYGON_API_KEY}`), {
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json();
     if (data && data.results) {
@@ -28,8 +30,9 @@ export const getTickers = async (limit = 1000) => {
 
 export const getSymbolDetail = async (symbol) => {
   try {
-    const res = await fetch(`https://api.polygon.io/v1/meta/symbols/${symbol}/company?apiKey=${POLYGON_API_KEY}`, {
-      agent
+    const res = await fetch(polygonRestUrl(`/v1/meta/symbols/${symbol}/company?apiKey=${POLYGON_API_KEY}`), {
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json()
     data.symbol = symbol
@@ -43,8 +46,9 @@ export const getSymbolDetail = async (symbol) => {
 
 export const getSymbolDetailNew = async (symbol) => {
   try {
-    const res = await fetch(`https://api.polygon.io/v3/reference/tickers/${symbol}?apiKey=${POLYGON_API_KEY}`, {
-      agent
+    const res = await fetch(polygonRestUrl(`/v3/reference/tickers/${symbol}?apiKey=${POLYGON_API_KEY}`), {
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json()
     return data
@@ -57,8 +61,9 @@ export const getSymbolDetailNew = async (symbol) => {
 
 export const getSnapshotTickers = async () => {
   try {
-    const res = await fetch(`https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?apiKey=${POLYGON_API_KEY}`, {
-      agent
+    const res = await fetch(polygonRestUrl(`/v2/snapshot/locale/us/markets/stocks/tickers?apiKey=${POLYGON_API_KEY}`), {
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json()
 
@@ -78,8 +83,9 @@ export const getSnapshotTickers = async () => {
 
 export const getSnapshotTicker = async (symbol) => {
   try {
-    const res = await fetch(`https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers/${symbol}?apiKey=${POLYGON_API_KEY}`, {
-      agent
+    const res = await fetch(polygonRestUrl(`/v2/snapshot/locale/us/markets/stocks/tickers/${symbol}?apiKey=${POLYGON_API_KEY}`), {
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json()
 
@@ -99,8 +105,9 @@ export const getSnapshotTicker = async (symbol) => {
 
 export const getSnapshotBars = async ({symbol, from_date, to_date, interval, sort, multipler, limit = 5000}) => {
   try {
-    const res = await fetch(`https://api.polygon.io/v2/aggs/ticker/${symbol}/range/${multipler}/${interval}/${from_date}/${to_date}?unadjusted=false&sort=${sort}&limit=${limit}&apiKey=${POLYGON_API_KEY}`, {
-      agent
+    const res = await fetch(polygonRestUrl(`/v2/aggs/ticker/${symbol}/range/${multipler}/${interval}/${from_date}/${to_date}?unadjusted=false&sort=${sort}&limit=${limit}&apiKey=${POLYGON_API_KEY}`), {
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json()
 
@@ -120,8 +127,9 @@ export const getSnapshotBars = async ({symbol, from_date, to_date, interval, sor
 
 export const getPreviousClose = async (symbol) => {
   try {
-    const res = await fetch(`https://api.polygon.io/v2/aggs/ticker/${symbol}/prev?apiKey=${POLYGON_API_KEY}`, {
-      agent
+    const res = await fetch(polygonRestUrl(`/v2/aggs/ticker/${symbol}/prev?apiKey=${POLYGON_API_KEY}`), {
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json()
 
@@ -141,7 +149,7 @@ export const getPreviousClose = async (symbol) => {
 
 export const getStockSplit = async ({symbol = null, limit = null, execution_date = null}) => {
   try {
-    let url = `https://api.polygon.io/v3/reference/splits?apiKey=${POLYGON_API_KEY}`;
+    let url = polygonRestUrl(`/v3/reference/splits?apiKey=${POLYGON_API_KEY}`);
     if (symbol) {
       url = url + `&ticker=${symbol}`;
     }
@@ -152,7 +160,8 @@ export const getStockSplit = async ({symbol = null, limit = null, execution_date
       url = url + `&execution_date=${execution_date}`;
     }
     const res = await fetch(url, {
-      agent
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json()
 
@@ -170,7 +179,7 @@ export const getStockSplit = async ({symbol = null, limit = null, execution_date
 
 export const getGroupedDailyBars = async ({date = null, adjusted = null, include_otc = null}) => {
   try {
-    let url = `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?apiKey=${POLYGON_API_KEY}`;
+    let url = polygonRestUrl(`/v2/aggs/grouped/locale/us/market/stocks/${date}?apiKey=${POLYGON_API_KEY}`);
     if (typeof adjusted === 'boolean') {
       url = url + `&adjusted=${adjusted}`;
     }
@@ -178,7 +187,8 @@ export const getGroupedDailyBars = async ({date = null, adjusted = null, include
       url = url + `&include_otc=${include_otc}`;
     }
     const res = await fetch(url, {
-      agent
+      agent,
+      headers: polygonRestHeaders
     })
     const data = await res.json();
     return data;

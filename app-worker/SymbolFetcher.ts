@@ -5,6 +5,7 @@ import Security = require("../types/Security");
 import { getSnapshotTickers, getSymbolDetail, getSymbolDetailNew } from '../services/Api';
 import SiccodeMap = require("./SiccodeMap");
 import createHttpAgent from '../utils/HttpAgent';
+import { polygonRestHeaders, polygonRestUrl, resolvePolygonRestUrl } from '../utils/PolygonRest';
 
 import { TOKENS as DI_TOKENS, container as DI_container } from '../di';
 
@@ -25,11 +26,12 @@ class SymbolFetcher {
   }
 
   async fetchAll() {
-    let url = `https://api.polygon.io/v3/reference/tickers?market=stocks&limit=1000&apiKey=${POLYGON_API_KEY}`;
+    let url = polygonRestUrl(`/v3/reference/tickers?market=stocks&limit=1000&apiKey=${POLYGON_API_KEY}`);
     while (url) {
       try {
         const response = await fetch(url, {
-          agent
+          agent,
+          headers: polygonRestHeaders
         });
         const data = await response.json();
         const symbolAllocator = DI_container.get(DI_TOKENS.symbolAllocator);
@@ -45,7 +47,7 @@ class SymbolFetcher {
           }
         }
         if (data?.next_url) {
-          url = `${data.next_url}&apiKey=${POLYGON_API_KEY}`;
+          url = `${resolvePolygonRestUrl(data.next_url)}&apiKey=${POLYGON_API_KEY}`;
         } else {
           url = null;
         }
