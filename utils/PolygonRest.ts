@@ -4,9 +4,11 @@ const POLYGON_API_ORIGINS = [
 ];
 const PROXY_ROUTER_BASE = (process.env.PROXY_ROUTER_BASE || 'http://data-router.mometic.com/api/v1/polygon').replace(/\/$/, '');
 const MOMO_ENV = process.env.MOMO_ENV || 'dev';
+const MOMO_API_KEY = process.env.MOMO_API_KEY || '';
 
 export const polygonRestHeaders = {
   'x-momo-env': MOMO_ENV,
+  ...(MOMO_API_KEY ? { 'x-momo-api-key': MOMO_API_KEY } : {}),
 };
 
 export function polygonRestUrl(path: string): string {
