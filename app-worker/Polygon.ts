@@ -4,7 +4,7 @@ import { EventEmitter } from 'events'
 import io = require('socket.io-client') 
 
 const SHARED_DATA_SOURCE = process.env.SHARED_DATA_SOURCE;
-const SHARED_DATA_SOURCE_SECRET = process.env.SHARED_DATA_SOURCE_SECRET;
+const MOMO_API_KEY = process.env.MOMO_API_KEY;
 
 /*
 	This example is similar to the basic example provided, however 
@@ -36,8 +36,8 @@ export default class Polygon extends EventEmitter {
 			this.status = 'success'
 			this.emit('Status', this.status);
 			console.info('Connected to the shared data source:', SHARED_DATA_SOURCE);
-			console.info('Emit Shared Secret:', SHARED_DATA_SOURCE_SECRET)
-			this.socket.emit('auth', SHARED_DATA_SOURCE_SECRET)
+			console.info('Emit Shared Secret:', MOMO_API_KEY)
+			this.socket.emit('auth', MOMO_API_KEY)
 			setTimeout(() => {
 				this.socket.emit('subscribe', 'T');
 				// this.socket.emit('subscribe', 'AM');
