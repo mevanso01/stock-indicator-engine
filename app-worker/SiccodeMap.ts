@@ -5,12 +5,14 @@ class SiccodeMap {
   codeMap: _Map<string, string>;
   adrList: Array<string>;
   etfList: Array<string>;
+  leveragedETFList: Array<string>;
 
   constructor() {
     this.data = new _Map<string, Array<any>>();
     this.codeMap = new _Map<string, string>();
     this.adrList = [];
     this.etfList = ["VXX","DJIA","SDS","SSO","SPX","SPY","IWN","FAS","FAZ","NDX","IXIC","NYA","MID","XAU","XOI","RUT","XLF","DIA","VIX","TNA","QLD","UPRO","ERX","DDM","UST","TLT"];
+    this.leveragedETFList = [];
   }
 
   addSiccode(industry, siccode) {
@@ -41,6 +43,12 @@ class SiccodeMap {
     }
   }
 
+  addLeveragedETF(symbol) {
+    if (symbol) {
+      this.leveragedETFList.push(symbol.toUpperCase());
+    }
+  }
+
   getIndustry(siccode) {
     return this.codeMap.get(`${siccode}`);
   }
@@ -51,6 +59,10 @@ class SiccodeMap {
 
   isETF(symbol = "") {
     return this.etfList.includes(symbol.toUpperCase());
+  }
+
+  isLeveragedETF(symbol = "") {
+    return this.leveragedETFList.includes(symbol.toUpperCase());
   }
 
   compressIndustry(industry) {
@@ -73,6 +85,7 @@ class SiccodeMap {
       "REAL ESTATE": 15,
       "ADR": 81,
       "ETF": 82,
+      "LEVERAGED ETF": 83,
       "OTHER": 98,
       "MISCELLANEOUS": 99
     }

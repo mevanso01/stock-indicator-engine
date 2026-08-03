@@ -141,10 +141,50 @@ class SiccodeFetcher {
     })
   }
 
+  fetchLeveragedETF() {
+    return new Promise((resolve, reject) => {
+      const sourceStream = fs.createReadStream(
+        "./data/siccode/leveraged-etf.csv"
+      );
+      const lineSplitter = new LineSplitter();
+
+      sourceStream
+        .pipe(lineSplitter)
+
+      lineSplitter.on("readable", () => {
+        let line = null;
+        let firstLinePassed = false;
+
+        while ((line = lineSplitter.read())) {
+          if (!firstLinePassed) {
+            firstLinePassed = true;
+            continue;
+          }
+
+          const arr = line.split(",");
+          const symbol = arr[0].trim();
+          if (symbol) {
+            this._siccodeMap.addLeveragedETF(symbol.toUpperCase());
+          }
+        }
+      });
+
+      lineSplitter.on("error", error => {
+        console.log("Siccode Fetcher encountered an error:", error)
+        reject(error)
+      });
+
+      lineSplitter.on("end", () => {
+        resolve(null)
+      });
+    })
+  }
+
   async fetchAll() {
     await this.fetchMain();
     await this.fetchADR();
     await this.fetchETF();
+    await this.fetchLeveragedETF();
   }
 }
 
