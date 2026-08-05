@@ -1,12 +1,15 @@
 import fs = require("fs");
 import LineSplitter = require("../datastream/LineSplitter");
 import SiccodeMap = require("./SiccodeMap");
+import LeveragedEtfService = require("./LeveragedEtfService");
 
 class SiccodeFetcher {
   _siccodeMap: SiccodeMap;
+  _leveragedEtfService: LeveragedEtfService;
 
   constructor(siccodeMap: SiccodeMap) {
     this._siccodeMap = siccodeMap;
+    this._leveragedEtfService = new LeveragedEtfService();
   }
 
   fetchMain() {
@@ -141,43 +144,22 @@ class SiccodeFetcher {
     })
   }
 
-  fetchLeveragedETF() {
-    return new Promise((resolve, reject) => {
-      const sourceStream = fs.createReadStream(
-        "./data/siccode/leveraged-etf.csv"
-      );
-      const lineSplitter = new LineSplitter();
+  async fetchLeveragedETF() {
+    const result = await this._leveragedEtfService.loadSymbols();
+    this._siccodeMap.setLeveragedETFs(result.symbols);
+    console.info(
+      `Loaded ${result.symbols.length} leveraged ETFs from ${result.source}`
+    );
+  }
 
-      sourceStream
-        .pipe(lineSplitter)
-
-      lineSplitter.on("readable", () => {
-        let line = null;
-        let firstLinePassed = false;
-
-        while ((line = lineSplitter.read())) {
-          if (!firstLinePassed) {
-            firstLinePassed = true;
-            continue;
-          }
-
-          const arr = line.split(",");
-          const symbol = arr[0].trim();
-          if (symbol) {
-            this._siccodeMap.addLeveragedETF(symbol.toUpperCase());
-          }
-        }
-      });
-
-      lineSplitter.on("error", error => {
-        console.log("Siccode Fetcher encountered an error:", error)
-        reject(error)
-      });
-
-      lineSplitter.on("end", () => {
-        resolve(null)
-      });
-    })
+  async updateLeveragedETF() {
+    const result = await this._leveragedEtfService.refresh();
+    this._siccodeMap.setLeveragedETFs(result.symbols);
+    return {
+      bucket: result.bucket,
+      key: result.key,
+      count: result.count
+    };
   }
 
   async fetchAll() {

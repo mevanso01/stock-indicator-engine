@@ -49,6 +49,10 @@ class SiccodeMap {
     }
   }
 
+  setLeveragedETFs(symbols: Array<string>) {
+    this.leveragedETFList = symbols.map(symbol => symbol.toUpperCase());
+  }
+
   getIndustry(siccode) {
     return this.codeMap.get(`${siccode}`);
   }
