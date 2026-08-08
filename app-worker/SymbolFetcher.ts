@@ -157,6 +157,9 @@ class SymbolFetcher {
       if (this._siccodeMap.isADR(security.symbol)) {
         security.industry = "ADR";
         security.sector = security.industry;
+      } else if (this._siccodeMap.isLeveragedETF(security.symbol)) {
+        security.industry = "LEVERAGED ETF";
+        security.sector = security.industry;
       } else if (this._siccodeMap.isETF(security.symbol)) {
         security.industry = "ETF";
         security.sector = security.industry;

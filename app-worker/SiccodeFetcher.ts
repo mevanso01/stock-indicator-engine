@@ -1,12 +1,15 @@
 import fs = require("fs");
 import LineSplitter = require("../datastream/LineSplitter");
 import SiccodeMap = require("./SiccodeMap");
+import LeveragedEtfService = require("./LeveragedEtfService");
 
 class SiccodeFetcher {
   _siccodeMap: SiccodeMap;
+  _leveragedEtfService: LeveragedEtfService;
 
   constructor(siccodeMap: SiccodeMap) {
     this._siccodeMap = siccodeMap;
+    this._leveragedEtfService = new LeveragedEtfService();
   }
 
   fetchMain() {
@@ -141,10 +144,29 @@ class SiccodeFetcher {
     })
   }
 
+  async fetchLeveragedETF() {
+    const result = await this._leveragedEtfService.loadSymbols();
+    this._siccodeMap.setLeveragedETFs(result.symbols);
+    console.info(
+      `Loaded ${result.symbols.length} leveraged ETFs from ${result.source}`
+    );
+  }
+
+  async updateLeveragedETF() {
+    const result = await this._leveragedEtfService.refresh();
+    this._siccodeMap.setLeveragedETFs(result.symbols);
+    return {
+      bucket: result.bucket,
+      key: result.key,
+      count: result.count
+    };
+  }
+
   async fetchAll() {
     await this.fetchMain();
     await this.fetchADR();
     await this.fetchETF();
+    await this.fetchLeveragedETF();
   }
 }
 
