@@ -35,7 +35,6 @@
     "request-promise": "^4.2.2",
     "socket.io": "^4.2.0",
     "socket.io-client": "^4.8.1",
-    "stocktwits": "0.0.4",
     "zebras": "0.0.20"
   },
   "devDependencies": {

@@ -1,53 +1,90 @@
-﻿// eslint-disable-next-line @typescript-eslint/triple-slash-reference
-/// <reference path="../types/stocktwits.d.ts" />
-
-import Stocktwits = require("stocktwits");
+﻿import fetch from 'node-fetch';
 
 import SecurityDatastore = require("./SecurityDatastore");
+import createHttpAgent from '../utils/HttpAgent';
+
+const agent = createHttpAgent();
+const STOCKTWITS_TRENDING_URL = 'https://api.stocktwits.com/api/2/trending/symbols.json';
 
 class TrendingFetcher {
   _securityDatastore: SecurityDatastore;
   _config;
   _interval: NodeJS.Timer;
+  _updating = false;
 
   constructor(securityDatastore: SecurityDatastore, config: any) {
     this._securityDatastore = securityDatastore;
     this._config = config;
     this._interval = setInterval(
-      this.update.bind(this),
+      () => {
+        void this.update();
+      },
       this._config.get("trendingStatusUpdaterPeriod")
     );
-    this.update();
+    void this.update();
   }
 
-  update(): void {
-    Stocktwits.get("trending/symbols", (error, result) => {
-      if (error) {
-        console.log("TrendingFetcher.update() encountered an error: ", error);
-      } else {
-        const body = result.body;
+  async update(): Promise<void> {
+    if (this._updating) {
+      return;
+    }
+    this._updating = true;
 
-        if (body.symbols instanceof Array == false) {
-          console.log(
-            "TrendingFetcher.update() found invalid messages: ",
-            body.messages
-          );
-          return;
-        } else {
-          body.symbols.forEach(async symbol => {
-            if (symbol.symbol) {
-              const security = await this._securityDatastore.getSecurity(symbol.symbol);
+    try {
+      const response = await fetch(STOCKTWITS_TRENDING_URL, {
+        agent,
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'momo-datastream/1.0'
+        },
+        timeout: 15000
+      });
 
-              if (security != null) {
-                security.lastTrendingAt = new Date();
+      const raw = await response.text();
+      let body: any = null;
+      try {
+        body = JSON.parse(raw);
+      } catch (e) {
+        console.log(
+          'TrendingFetcher.update() received non-JSON response:',
+          response.status,
+          raw.slice(0, 200)
+        );
+        return;
+      }
 
-                this._securityDatastore.setSecurity(security);
-              }
-            }
-          });
+      const apiStatus = body?.response?.status;
+      if (apiStatus != null && apiStatus !== 200) {
+        console.log(
+          'TrendingFetcher.update() StockTwits API status:',
+          apiStatus,
+          body?.errors || body?.response
+        );
+        return;
+      }
+
+      if (!Array.isArray(body?.symbols)) {
+        console.log(
+          'TrendingFetcher.update() found invalid payload (missing symbols array)'
+        );
+        return;
+      }
+
+      for (const symbol of body.symbols) {
+        if (!symbol?.symbol) {
+          continue;
+        }
+        const security = this._securityDatastore.getSecurity(symbol.symbol);
+        if (security != null) {
+          security.lastTrendingAt = new Date();
+          this._securityDatastore.setSecurity(security);
         }
       }
-    });
+    } catch (error) {
+      console.log('TrendingFetcher.update() encountered an error: ', error);
+    } finally {
+      this._updating = false;
+    }
   }
 }
 
