@@ -154,31 +154,36 @@ class SymbolFetcher {
     }
 
     this._securityDatastore.forEach(security => {
-      if (this._siccodeMap.isADR(security.symbol)) {
-        security.industry = "ADR";
-        security.sector = security.industry;
-      } else if (this._siccodeMap.isLeveragedETF(security.symbol)) {
-        security.industry = "LEVERAGED ETF";
-        security.sector = security.industry;
-      } else if (this._siccodeMap.isETF(security.symbol)) {
-        security.industry = "ETF";
-        security.sector = security.industry;
-      }
-      if (!security.industry || !this._siccodeMap.compressIndustry(security.industry)) {
-        security.sic_code = '9999';
-        security.sic_desc = "";
-        security.industry = "MISCELLANEOUS";
-        security.sector = security.industry;
-      }
-      this._securityDatastore.setSecurity(security);
+      this.classifyIndustry(security);
     })
 
     console.info('SymbolFetcher fetchDetails done');
   }
 
+  classifyIndustry(security: Security) {
+    if (this._siccodeMap.isADR(security.symbol)) {
+      security.industry = "ADR";
+      security.sector = security.industry;
+    } else if (this._siccodeMap.isLeveragedETF(security.symbol)) {
+      security.industry = "LEVERAGED ETF";
+      security.sector = security.industry;
+    } else if (this._siccodeMap.isETF(security.symbol)) {
+      security.industry = "ETF";
+      security.sector = security.industry;
+    }
+    if (!security.industry || !this._siccodeMap.compressIndustry(security.industry)) {
+      security.sic_code = '9999';
+      security.sic_desc = "";
+      security.industry = "MISCELLANEOUS";
+      security.sector = security.industry;
+    }
+    this._securityDatastore.setSecurity(security);
+  }
+
   async fetchDetailsOne(symbol: string) {
-    return getSymbolDetailNew(symbol).then(data_new => {
-      let security: Security = this._securityDatastore.getSecurity(symbol)
+    try {
+      const data_new = await getSymbolDetailNew(symbol);
+      const security: Security = this._securityDatastore.getSecurity(symbol)
       if (security && data_new && data_new['status'] === 'OK' && data_new['results']) {
         let result = data_new['results'];
         if (Array.isArray(data_new['results'])) {
@@ -190,8 +195,11 @@ class SymbolFetcher {
           security.sic_desc = result['sic_description'];
           security.list_date = result['list_date'];
           security.marketCap = result['market_cap'];
-          security.industry = this._siccodeMap.getIndustry(security.sic_code);
-          security.sector = security.industry;
+          const industry = this._siccodeMap.getIndustry(security.sic_code);
+          if (industry) {
+            security.industry = industry;
+            security.sector = security.industry;
+          }
 
           if (result['primary_exchange'] === 'XNAS') {
             if (!Array.isArray(security.indices)) {
@@ -204,7 +212,12 @@ class SymbolFetcher {
           this._securityDatastore.setSecurity(security);
         }
       }
-    })
+    } finally {
+      const security = this._securityDatastore.getSecurity(symbol);
+      if (security) {
+        this.classifyIndustry(security);
+      }
+    }
   }
 
   async fetchAggHistoryDetails() {
