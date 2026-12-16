@@ -1,1 +1,1 @@
-momo.datasource.discovery
+stock-indicator-engine
